@@ -1,0 +1,39 @@
+# Swift Package Manager
+.build/
+.swiftpm/
+*.o
+*.d
+
+# Xcode
+*.xcodeproj/
+*.xcworkspace/
+xcuserdata/
+DerivedData/
+*.pbxuser
+*.mode1v3
+*.mode2v3
+*.perspectivev3
+*.xccheckout
+*.moved-aside
+*.xcuserstate
+
+# macOS
+.DS_Store
+.AppleDouble
+.LSOverride
+Icon?
+._*
+.Spotlight-V100
+.Trashes
+
+# Keychain / secrets
+*.keychain
+*.p12
+*.cer
+*.mobileprovision
+
+# Editor
+.vscode/
+.idea/
+*.swp
+*.swo
