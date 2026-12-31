@@ -11,12 +11,6 @@ A macOS menu bar app that shows what your [Claude Code](https://claude.ai/code) 
 3. In System Settings, open **Privacy & Security**, scroll down, and choose **Open Anyway**.
 4. Look for the hexagon in the menu bar.
 
-Or build it with Homebrew, which needs up-to-date Apple Command Line Tools:
-
-```bash
-brew install reallydeep/tap/tallyhex
-```
-
 ## What it shows
 
 - **Today's value** at API list prices, hour by hour
