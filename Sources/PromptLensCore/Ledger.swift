@@ -1,0 +1,125 @@
+// Ledger.swift: one record per model reply, checked against Claude Code's own totals.
+import Foundation
+
+public struct ApiCall: Equatable, Sendable {
+    public let id: String
+    public let sessionID: String
+    public let model: String
+    public let timestamp: Date
+    public let tokens: TokenCounts
+    public let isSubagent: Bool
+    public let cost: Double?
+}
+
+public enum CostCheck: Equatable, Sendable {
+    /// Claude Code recorded no total for this session.
+    case notChecked
+    /// Our total explains the recorded one to within 1%.
+    case matches
+    /// Claude Code recorded more than its log itemizes, by this many dollars.
+    case notItemized(Double)
+    /// We calculated more than was recorded, so one of the two is wrong.
+    case disagrees
+}
+
+public struct SessionCost: Equatable, Sendable {
+    public let total: Double
+    public let recorded: Double?
+    public let calculatedAtRecord: Double
+    public let check: CostCheck
+}
+
+public struct Ledger: Sendable {
+    public private(set) var calls: [String: ApiCall] = [:]
+    /// Lines that look like usage but could not be read. Shown to the user, so a log format change is noticed.
+    public private(set) var unreadableLines = 0
+
+    /// Claude Code's running total restarts each time a session is resumed, so totals are kept per run.
+    private var recordedRuns: [String: [Int: Double]] = [:]
+    private var lastMainReply: [String: Date] = [:]
+    private var recordedThrough: [String: Date] = [:]
+
+    public init() {}
+
+    // MARK: Reading
+
+    public mutating func read(line: Data, fallbackSession: String) {
+        guard let row = try? JSONSerialization.jsonObject(with: line) as? [String: Any] else {
+            unreadableLines += 1
+            return
+        }
+        let session = row["sessionId"] as? String ?? row["session_id"] as? String ?? fallbackSession
+
+        if row["type"] as? String == "cost-state" {
+            guard let run = row["startTime"] as? Int, let total = row["totalCostUSD"] as? Double else {
+                unreadableLines += 1
+                return
+            }
+            recordedRuns[session, default: [:]][run] = total
+            recordedThrough[session] = lastMainReply[session]
+            return
+        }
+
+        guard let message = row["message"] as? [String: Any], message["role"] as? String == "assistant",
+              let usage = message["usage"] as? [String: Any], message["model"] as? String != "<synthetic>" else { return }
+        guard let id = message["id"] as? String, let model = message["model"] as? String,
+              let time = (row["timestamp"] as? String).flatMap(Self.date) else {
+            unreadableLines += 1
+            return
+        }
+
+        let isSubagent = row["isSidechain"] as? Bool ?? false
+        if !isSubagent { lastMainReply[session] = max(time, lastMainReply[session] ?? .distantPast) }
+
+        let written = usage["cache_creation_input_tokens"] as? Int ?? 0
+        let writtenFor1h = (usage["cache_creation"] as? [String: Any])?["ephemeral_1h_input_tokens"] as? Int ?? 0
+        let tokens = TokenCounts(input: usage["input_tokens"] as? Int ?? 0, output: usage["output_tokens"] as? Int ?? 0,
+                                 cacheRead: usage["cache_read_input_tokens"] as? Int ?? 0,
+                                 cacheWrite5m: written - writtenFor1h, cacheWrite1h: writtenFor1h)
+        // One reply can span several rows that share an ID and repeat the same usage.
+        calls[id] = ApiCall(id: id, sessionID: session, model: model, timestamp: calls[id]?.timestamp ?? time, tokens: tokens,
+                            isSubagent: isSubagent,
+                            cost: Pricing.cost(model: model, tokens: tokens, fast: usage["speed"] as? String == "fast",
+                                               usOnly: usage["inference_geo"] as? String == "us"))
+    }
+
+    private static func date(_ text: String) -> Date? {
+        (try? Date.ISO8601FormatStyle(includingFractionalSeconds: true).parse(text)) ?? (try? Date.ISO8601FormatStyle().parse(text))
+    }
+
+    // MARK: Asking
+
+    /// Calls from `from` up to, but not including, `to`.
+    public func calls(from: Date, to: Date) -> [ApiCall] {
+        calls.values.filter { $0.timestamp >= from && $0.timestamp < to }.sorted { $0.timestamp < $1.timestamp }
+    }
+
+    public func sessionIDs() -> Set<String> { Set(calls.values.map(\.sessionID)) }
+
+    public func latestSessionID() -> String? { lastMainReply.max { $0.value < $1.value }?.key }
+
+    public func cost(session: String) -> SessionCost {
+        let all = calls.values.filter { $0.sessionID == session }
+        let sum = { (calls: [ApiCall]) in calls.reduce(0) { $0 + ($1.cost ?? 0) } }
+        guard let runs = recordedRuns[session], let through = recordedThrough[session] else {
+            return SessionCost(total: sum(all), recorded: nil, calculatedAtRecord: 0, check: .notChecked)
+        }
+        let covered = all.filter { $0.timestamp <= through }
+        let recorded = runs.values.reduce(0, +), calculated = sum(covered), gap = recorded - calculated
+
+        let check: CostCheck
+        if covered.contains(where: { $0.cost == nil }) { check = .notChecked }
+        else if abs(gap) <= recorded * 0.01 { check = .matches }
+        else { check = gap > 0 ? .notItemized(gap) : .disagrees }
+
+        return SessionCost(total: max(recorded, calculated) + sum(all.filter { $0.timestamp > through }),
+                           recorded: recorded, calculatedAtRecord: calculated, check: check)
+    }
+
+    /// Size of the latest main prompt. Subagents have their own context, so they do not count.
+    public func context(session: String) -> (used: Int, window: Int?)? {
+        guard let last = calls.values.filter({ $0.sessionID == session && !$0.isSubagent }).max(by: { $0.timestamp < $1.timestamp })
+        else { return nil }
+        return (last.tokens.prompt, Pricing.contextWindow(model: last.model))
+    }
+}

@@ -1,202 +1,114 @@
 // UsageEngine.swift — PromptLens
 // Single source of truth. Drives the entire UI via @Published state.
 import Foundation
-import Combine
+import PromptLensCore
 
 @MainActor
 final class UsageEngine: ObservableObject {
 
-    // ─────────────────────────────────────────
-    // MARK: - Published State
-    // ─────────────────────────────────────────
+    struct Day: Equatable {
+        var tokens = TokenCounts()
+        var cost = 0.0
+        var sessions = 0
+        /// Calls left out of `cost`, by model, because their price is unknown.
+        var unpriced: [String: Int] = [:]
 
-    @Published var todayUsage:      [TokenUsage] = []
-    @Published var yesterdayUsage:  [TokenUsage] = []
-    @Published var activeSessions:  [Session]    = []
-    @Published var rateLimits:      [AIProvider: RateLimit] = [:]
-    @Published var efficiencyScore: EfficiencyScore = .empty
-    @Published var isLoading:       Bool = false
-    @Published var lastRefreshed:   Date?
-    @Published var logError:        String?
-
-    // ─────────────────────────────────────────
-    // MARK: - Computed
-    // ─────────────────────────────────────────
-
-    var todayCost: Double {
-        todayUsage.reduce(0) { $0 + $1.estimatedCostUSD }
-    }
-
-    var yesterdayCost: Double {
-        yesterdayUsage.reduce(0) { $0 + $1.estimatedCostUSD }
-    }
-
-    var sessionComparison: SessionComparison {
-        let cal = Calendar.current
-        let today = buildSummary(from: todayUsage, date: Date())
-        let yesterday = buildSummary(from: yesterdayUsage, date: cal.date(byAdding: .day, value: -1, to: Date()) ?? Date())
-        return SessionComparison(today: today, yesterday: yesterday)
-    }
-
-    var latestSession: Session? { activeSessions.first }
-
-    var contextHealthStatus: ContextHealthStatus {
-        latestSession?.contextHealthStatus ?? .unknown
-    }
-
-    var todayTotalInputTokens:      Int { todayUsage.reduce(0) { $0 + $1.inputTokens } }
-    var todayTotalOutputTokens:     Int { todayUsage.reduce(0) { $0 + $1.outputTokens } }
-    var todayTotalCacheReadTokens:  Int { todayUsage.reduce(0) { $0 + $1.cacheReadTokens } }
-    var todayTotalCacheWriteTokens: Int { todayUsage.reduce(0) { $0 + $1.cacheWriteTokens } }
-    var todayTotalTokens:           Int { todayUsage.reduce(0) { $0 + $1.totalTokens } }
-
-    /// Projected daily cost extrapolated from hours elapsed since midnight
-    var projectedDailyCost: Double {
-        let secondsSinceMidnight = Date().timeIntervalSince(Calendar.current.startOfDay(for: Date()))
-        let hoursElapsed = secondsSinceMidnight / 3600
-        guard hoursElapsed > 0 else { return 0 }
-        return (todayCost / hoursElapsed) * 24
-    }
-
-    // ─────────────────────────────────────────
-    // MARK: - Dependencies
-    // ─────────────────────────────────────────
-
-    private let logParser      = LogParser()
-    private let localStore     = LocalStore()
-    private let rateLimitPoller = RateLimitPoller()
-    private let insightEngine  = InsightEngine()
-
-    // ─────────────────────────────────────────
-    // MARK: - Refresh Loop
-    // ─────────────────────────────────────────
-
-    private var refreshTask: Task<Void, Never>?
-    private let refreshInterval: TimeInterval = 30
-
-    func startMonitoring() {
-        Task { await refresh() }
-        refreshTask = Task { [weak self] in
-            while !Task.isCancelled {
-                try? await Task.sleep(for: .seconds(self?.refreshInterval ?? 30))
-                await self?.refresh()
+        init(_ calls: [ApiCall] = []) {
+            for call in calls {
+                tokens.input += call.tokens.input
+                tokens.output += call.tokens.output
+                tokens.cacheRead += call.tokens.cacheRead
+                tokens.cacheWrite5m += call.tokens.cacheWrite5m
+                tokens.cacheWrite1h += call.tokens.cacheWrite1h
+                if let usd = call.cost { cost += usd } else { unpriced[call.model, default: 0] += 1 }
             }
+            sessions = Set(calls.map(\.sessionID)).count
         }
     }
 
-    func stopMonitoring() {
-        refreshTask?.cancel()
-        refreshTask = nil
+    struct Context: Equatable { let used: Int; let window: Int? }
+
+    @Published private(set) var today = Day()
+    @Published private(set) var yesterday = Day()
+    @Published private(set) var latestSession: SessionCost?
+    @Published private(set) var context: Context?
+    @Published private(set) var unreadableLines = 0
+    @Published private(set) var isLoading = false
+    @Published private(set) var lastRefreshed: Date?
+    @Published private(set) var logError: String?
+
+    var contextHealthStatus: ContextHealthStatus {
+        guard let context, let window = context.window else { return .unknown }
+        return ContextHealthStatus(fraction: Double(context.used) / Double(window))
     }
 
-    // ─────────────────────────────────────────
-    // MARK: - Refresh
-    // ─────────────────────────────────────────
+    private var reader: LogReader?
+    private var readerPath: String?
+    private var refreshTask: Task<Void, Never>?
+
+    func startMonitoring() {
+        guard refreshTask == nil else { return }
+        refreshTask = Task { [weak self] in
+            while !Task.isCancelled {
+                await self?.refresh()
+                let seconds = UserDefaults.standard.integer(forKey: "refreshIntervalSeconds")
+                try? await Task.sleep(for: .seconds(max(10, seconds == 0 ? 30 : seconds)))
+            }
+        }
+    }
 
     func refresh() async {
         guard !isLoading else { return }
         isLoading = true
-        logError  = nil
-        defer { isLoading = false; lastRefreshed = Date() }
+        defer { isLoading = false }
 
-        // Run log parsing and rate limit fetching concurrently
-        async let todayTask     = fetchTodayUsage()
-        async let yesterdayTask = fetchYesterdayUsage()
-        async let rateLimitTask = fetchRateLimits()
-
-        let (today, yesterday, limits) = await (todayTask, yesterdayTask, rateLimitTask)
-
-        todayUsage     = today
-        yesterdayUsage = yesterday
-        rateLimits     = limits
-        activeSessions = buildSessions(from: today)
-        efficiencyScore = insightEngine.score(sessions: activeSessions, usage: today)
-
-        // Persist today's summary
-        await localStore.persist(
-            summary: buildSummary(from: today, date: Date()),
-            sessions: activeSessions
-        )
-    }
-
-    // ─────────────────────────────────────────
-    // MARK: - Private: Data Fetching
-    // ─────────────────────────────────────────
-
-    private func fetchTodayUsage() async -> [TokenUsage] {
-        let startOfDay = Calendar.current.startOfDay(for: Date())
+        let startOfToday = Calendar.current.startOfDay(for: Date())
+        let startOfYesterday = Calendar.current.date(byAdding: .day, value: -1, to: startOfToday)!
         do {
-            return try await logParser.parseAll(since: startOfDay)
+            let ledger = try await currentReader().refresh(modifiedSince: startOfYesterday)
+            today = Day(ledger.calls(from: startOfToday, to: .distantFuture))
+            yesterday = Day(ledger.calls(from: startOfYesterday, to: startOfToday))
+            let session = ledger.latestSessionID()
+            latestSession = session.map { ledger.cost(session: $0) }
+            context = session.flatMap { ledger.context(session: $0) }.map { Context(used: $0.used, window: $0.window) }
+            unreadableLines = ledger.unreadableLines
+            logError = nil
+            lastRefreshed = Date()
         } catch {
-            logError = "Could not read log files: \(error.localizedDescription)"
-            return []
+            logError = "Could not read Claude Code logs. Check the folder in Settings."
         }
     }
 
-    private func fetchYesterdayUsage() async -> [TokenUsage] {
-        let cal = Calendar.current
-        let today = cal.startOfDay(for: Date())
-        guard let yesterday = cal.date(byAdding: .day, value: -1, to: today) else { return [] }
-        do {
-            let all = try await logParser.parseAll(since: yesterday)
-            return all.filter { $0.timestamp < today }
-        } catch {
-            return []
+    private func currentReader() -> LogReader {
+        let override = UserDefaults.standard.string(forKey: "logDirectoryOverride") ?? ""
+        let path = override.isEmpty ? NSHomeDirectory() + "/.claude/projects" : NSString(string: override).expandingTildeInPath
+        if let reader, readerPath == path { return reader }
+        let new = LogReader(root: URL(fileURLWithPath: path))
+        reader = new
+        readerPath = path
+        return new
+    }
+}
+
+enum ContextHealthStatus {
+    case healthy, moderate, warning, critical, unknown
+
+    init(fraction: Double) {
+        switch fraction {
+        case ..<0.50: self = .healthy
+        case ..<0.75: self = .moderate
+        case ..<0.90: self = .warning
+        default:      self = .critical
         }
     }
 
-    private func fetchRateLimits() async -> [AIProvider: RateLimit] {
-        var result: [AIProvider: RateLimit] = [:]
-        for provider in AIProvider.allCases {
-            if let limit = try? await rateLimitPoller.fetch(for: provider) {
-                result[provider] = limit
-            }
+    var label: String {
+        switch self {
+        case .healthy:  "Healthy"
+        case .moderate: "Moderate"
+        case .warning:  "Warning"
+        case .critical: "Critical"
+        case .unknown:  "Size unknown"
         }
-        return result
-    }
-
-    // ─────────────────────────────────────────
-    // MARK: - Private: Session Building
-    // ─────────────────────────────────────────
-
-    private func buildSessions(from usages: [TokenUsage]) -> [Session] {
-        let grouped = Dictionary(grouping: usages, by: \.sessionId)
-        return grouped.compactMap { (sessionId, sessionUsages) in
-            let sorted   = sessionUsages.sorted { $0.timestamp < $1.timestamp }
-            guard let first = sorted.first else { return nil }
-
-            let model      = first.model
-            let provider   = first.provider
-            let maxContext = provider.models.first(where: { $0.id == model })?.contextWindow ?? 200_000
-
-            // Context = running sum of (input + output) as a proxy for consumed context
-            let contextTokens = sorted.reduce(0) { $0 + $1.inputTokens + $1.outputTokens }
-
-            return Session(
-                id:               sessionId,
-                provider:         provider,
-                model:            model,
-                startTime:        first.timestamp,
-                endTime:          sorted.last?.timestamp,
-                usages:           sorted,
-                contextTokens:    min(contextTokens, maxContext),
-                maxContextTokens: maxContext
-            )
-        }
-        .sorted { $0.startTime > $1.startTime }
-    }
-
-    private func buildSummary(from usages: [TokenUsage], date: Date) -> DailySummary {
-        let provider = usages.first?.provider ?? .claude
-        return DailySummary(
-            date:                    date,
-            totalInputTokens:        usages.reduce(0) { $0 + $1.inputTokens },
-            totalOutputTokens:       usages.reduce(0) { $0 + $1.outputTokens },
-            totalCacheReadTokens:    usages.reduce(0) { $0 + $1.cacheReadTokens },
-            totalCacheWriteTokens:   usages.reduce(0) { $0 + $1.cacheWriteTokens },
-            totalCostUSD:            usages.reduce(0) { $0 + $1.estimatedCostUSD },
-            sessionCount:            Set(usages.map(\.sessionId)).count,
-            provider:                provider
-        )
     }
 }

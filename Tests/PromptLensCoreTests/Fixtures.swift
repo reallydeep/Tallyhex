@@ -1,0 +1,37 @@
+import Foundation
+@testable import PromptLensCore
+
+/// Builds synthetic log lines in the shape Claude Code writes. No real session data.
+enum Log {
+    static func reply(_ id: String, model: String = "claude-opus-5-6", session: String? = "s1", legacySession: String? = nil,
+                      at time: String = "2027-01-04T10:00:00.000Z", input: Int = 0, output: Int = 0, cacheRead: Int = 0,
+                      write5m: Int = 0, write1h: Int = 0, sidechain: Bool = false, speed: String = "standard") -> String {
+        var row: [String: Any] = [
+            "type": "assistant", "timestamp": time, "isSidechain": sidechain,
+            "message": ["id": id, "role": "assistant", "model": model, "usage": [
+                "input_tokens": input, "output_tokens": output, "cache_read_input_tokens": cacheRead,
+                "cache_creation_input_tokens": write5m + write1h, "speed": speed,
+                "cache_creation": ["ephemeral_5m_input_tokens": write5m, "ephemeral_1h_input_tokens": write1h]
+            ] as [String: Any]] as [String: Any]
+        ]
+        row["sessionId"] = session
+        row["session_id"] = legacySession
+        return json(row)
+    }
+
+    static func recorded(_ usd: Double, start: Int, session: String = "s1") -> String {
+        json(["type": "cost-state", "sessionId": session, "startTime": start, "totalCostUSD": usd])
+    }
+
+    static func ledger(_ lines: [String]) -> Ledger {
+        var ledger = Ledger()
+        lines.forEach { ledger.read(line: Data($0.utf8), fallbackSession: "file") }
+        return ledger
+    }
+
+    private static func json(_ object: [String: Any]) -> String {
+        String(decoding: try! JSONSerialization.data(withJSONObject: object, options: .sortedKeys), as: UTF8.self)
+    }
+}
+
+func date(_ text: String) -> Date { ISO8601DateFormatter().date(from: text)! }

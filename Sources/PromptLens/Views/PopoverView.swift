@@ -1,36 +1,31 @@
 // PopoverView.swift — PromptLens
 // The main menu bar popover. Fully native SwiftUI.
 import SwiftUI
+import PromptLensCore
 
 struct PopoverView: View {
 
-    @StateObject private var engine = UsageEngine()
+    @ObservedObject var engine: UsageEngine
+    @AppStorage("billingMode") private var billingMode: BillingMode = .plan
 
     var body: some View {
-        ScrollView(showsIndicators: false) {
-            VStack(spacing: 0) {
-                header
-                Divider().opacity(0.2)
-                VStack(spacing: 10) {
-                    contextHealthCard
-                    tokenUsageCard
-                    rateLimitsCard
-                    HStack(spacing: 10) { costCard; efficiencyCard }
-                    insightCard
-                    sessionComparisonCard
+        VStack(spacing: 0) {
+            header
+            Divider().opacity(0.2)
+            VStack(spacing: 10) {
+                if let error = engine.logError { notice(error, color: .red) }
+                valueCard
+                contextHealthCard
+                tokenUsageCard
+                if engine.unreadableLines > 0 {
+                    notice("\(engine.unreadableLines) log lines could not be read. Claude Code may have changed its format.", color: .orange)
                 }
-                .padding(14)
             }
+            .padding(14)
         }
         .frame(width: 340)
         .background(.ultraThinMaterial)
-        .task { engine.startMonitoring() }
-        .onDisappear { engine.stopMonitoring() }
     }
-
-    // ─────────────────────────────────────────
-    // MARK: - Header
-    // ─────────────────────────────────────────
 
     var header: some View {
         HStack(spacing: 8) {
@@ -74,226 +69,92 @@ struct PopoverView: View {
         .padding(6)
     }
 
-    // ─────────────────────────────────────────
-    // MARK: - Context Health
-    // ─────────────────────────────────────────
+    // MARK: - Value
+
+    var valueCard: some View {
+        PLCard {
+            VStack(alignment: .leading, spacing: 6) {
+                SectionLabel("Today")
+                Text(billingMode.headline(engine.today.cost))
+                    .font(.system(size: 18, weight: .semibold).monospacedDigit())
+                Text("\(engine.today.sessions) sessions. Yesterday: \(engine.yesterday.cost, format: .currency(code: "USD"))")
+                    .font(.system(size: 11).monospacedDigit())
+                    .foregroundStyle(.secondary)
+                if !engine.today.unpriced.isEmpty {
+                    let calls = engine.today.unpriced.values.reduce(0, +)
+                    Text("Price missing for \(engine.today.unpriced.keys.sorted().joined(separator: ", ")). \(calls) calls are left out of this total.")
+                        .font(.system(size: 11))
+                        .foregroundStyle(.orange)
+                }
+                if let session = engine.latestSession {
+                    Divider().opacity(0.3)
+                    HStack {
+                        Text("Current session")
+                        Spacer()
+                        Text(session.total, format: .currency(code: "USD")).fontWeight(.medium)
+                    }
+                    .font(.system(size: 12).monospacedDigit())
+                    Text(session.check.explanation)
+                        .font(.system(size: 11).monospacedDigit())
+                        .foregroundStyle(session.check == .disagrees ? AnyShapeStyle(.orange) : AnyShapeStyle(.secondary))
+                }
+            }
+            .fixedSize(horizontal: false, vertical: true)
+            .frame(maxWidth: .infinity, alignment: .leading)
+        }
+    }
+
+    // MARK: - Context
 
     var contextHealthCard: some View {
         PLCard {
             HStack(spacing: 14) {
-                ContextRingView(
-                    percentage: engine.latestSession?.contextPercentage ?? 0,
-                    status: engine.contextHealthStatus
-                )
-                .frame(width: 60, height: 60)
-
+                if let context = engine.context, let window = context.window {
+                    ContextRingView(percentage: min(100, Double(context.used) / Double(window) * 100), status: engine.contextHealthStatus)
+                        .frame(width: 52, height: 52)
+                }
                 VStack(alignment: .leading, spacing: 3) {
-                    Text("Context window")
-                        .font(.system(size: 10, weight: .medium))
-                        .foregroundStyle(.secondary)
-                    if let s = engine.latestSession {
-                        Text("\(Int(s.contextPercentage))% used")
-                            .font(.system(size: 18, weight: .semibold))
-                        Text("\(s.contextTokens.formatted(.number)) / \(s.maxContextTokens.formatted(.number)) tokens")
-                            .font(.system(size: 11))
-                            .foregroundStyle(.secondary)
+                    SectionLabel("Context")
+                    if let context = engine.context {
+                        Text("\(context.used.formatted()) tokens").font(.system(size: 14, weight: .semibold).monospacedDigit())
+                        if let window = context.window {
+                            Text("of \(window.formatted())").font(.system(size: 11).monospacedDigit()).foregroundStyle(.secondary)
+                        }
                     } else {
-                        Text("No active session")
-                            .font(.system(size: 14))
-                            .foregroundStyle(.secondary)
+                        Text("No session yet").font(.system(size: 14)).foregroundStyle(.secondary)
                     }
-                    StatusPill(status: engine.contextHealthStatus)
                 }
-
                 Spacer()
-
-                VStack(alignment: .trailing, spacing: 2) {
-                    if let session = engine.latestSession {
-                        Text(session.model)
-                            .font(.system(size: 10))
-                            .foregroundStyle(.tertiary)
-                        Text("\(engine.activeSessions.count) sessions today")
-                            .font(.system(size: 10))
-                            .foregroundStyle(.tertiary)
-                    }
-                }
+                if engine.context != nil { StatusPill(status: engine.contextHealthStatus) }
             }
         }
     }
 
-    // ─────────────────────────────────────────
-    // MARK: - Token Usage
-    // ─────────────────────────────────────────
+    // MARK: - Tokens
 
     var tokenUsageCard: some View {
         PLCard {
             VStack(alignment: .leading, spacing: 10) {
-                SectionLabel("Token usage — today")
-                let maxVal = max(engine.todayTotalInputTokens, engine.todayTotalOutputTokens, engine.todayTotalCacheReadTokens, 1)
-                TokenRowView(label: "Input",       value: engine.todayTotalInputTokens,      max: maxVal, color: .blue)
-                TokenRowView(label: "Output",      value: engine.todayTotalOutputTokens,     max: maxVal, color: .green)
-                TokenRowView(label: "Cache read",  value: engine.todayTotalCacheReadTokens,  max: maxVal, color: .purple)
-                TokenRowView(label: "Cache write", value: engine.todayTotalCacheWriteTokens, max: maxVal, color: .orange)
-                Divider().opacity(0.3)
-                HStack {
-                    Text("Total")
-                        .font(.system(size: 12, weight: .medium))
-                    Spacer()
-                    Text(formatTokens(engine.todayTotalTokens))
-                        .font(.system(size: 12, weight: .semibold).monospacedDigit())
-                }
+                SectionLabel("Tokens today")
+                let tokens = engine.today.tokens
+                let written = tokens.cacheWrite5m + tokens.cacheWrite1h
+                let largest = max(tokens.input, tokens.output, tokens.cacheRead, written, 1)
+                TokenRowView(label: "Input", value: tokens.input, max: largest, color: .blue)
+                TokenRowView(label: "Output", value: tokens.output, max: largest, color: .green)
+                TokenRowView(label: "Cache read", value: tokens.cacheRead, max: largest, color: .purple)
+                TokenRowView(label: "Cache write", value: written, max: largest, color: .orange)
             }
         }
     }
 
-    // ─────────────────────────────────────────
-    // MARK: - Rate Limits
-    // ─────────────────────────────────────────
-
-    var rateLimitsCard: some View {
-        PLCard {
-            VStack(alignment: .leading, spacing: 10) {
-                SectionLabel("Rate limits — Claude")
-                if let claudeLimit = engine.rateLimits[.claude] {
-                    RateLimitRow(
-                        label: "5-hr burst",
-                        usedPct: claudeLimit.burstUsedPercentage,
-                        resetIn: claudeLimit.burstResetIn
-                    )
-                    RateLimitRow(
-                        label: "7-day cap",
-                        usedPct: claudeLimit.sustainedUsedPercentage,
-                        resetIn: claudeLimit.sustainedResetIn
-                    )
-                } else {
-                    Text("Set ANTHROPIC_API_KEY in Settings to track limits")
-                        .font(.system(size: 11))
-                        .foregroundStyle(.secondary)
-                }
-            }
-        }
-    }
-
-    // ─────────────────────────────────────────
-    // MARK: - Cost + Efficiency
-    // ─────────────────────────────────────────
-
-    var costCard: some View {
-        PLCard {
-            VStack(alignment: .leading, spacing: 6) {
-                SectionLabel("Cost today")
-                Text(String(format: "$%.2f", engine.todayCost))
-                    .font(.system(size: 22, weight: .semibold).monospacedDigit())
-                Text(String(format: "~$%.0f/mo projected", engine.projectedDailyCost * 30))
-                    .font(.system(size: 10))
-                    .foregroundStyle(.secondary)
-                Divider().opacity(0.3)
-                if let delta = engine.sessionComparison.costDelta {
-                    HStack(spacing: 3) {
-                        Image(systemName: delta >= 0 ? "arrow.up" : "arrow.down")
-                            .font(.system(size: 9))
-                        Text(String(format: "$%.2f vs yesterday", abs(delta)))
-                            .font(.system(size: 10))
-                    }
-                    .foregroundStyle(delta >= 0 ? .orange : .green)
-                }
-            }
-        }
-    }
-
-    var efficiencyCard: some View {
-        PLCard {
-            VStack(alignment: .leading, spacing: 6) {
-                SectionLabel("Efficiency")
-                HStack(alignment: .firstTextBaseline, spacing: 3) {
-                    Text("\(engine.efficiencyScore.score)")
-                        .font(.system(size: 26, weight: .bold).monospacedDigit())
-                        .foregroundStyle(gradeColor(engine.efficiencyScore.score))
-                    Text("/100")
-                        .font(.system(size: 13, weight: .semibold))
-                        .foregroundStyle(gradeColor(engine.efficiencyScore.score))
-                }
-                Text("Grade \(engine.efficiencyScore.grade)")
-                    .font(.system(size: 10))
-                    .foregroundStyle(.secondary)
-                Divider().opacity(0.3)
-                let cacheRate = engine.todayTotalInputTokens > 0
-                    ? Int(Double(engine.todayTotalCacheReadTokens) / Double(engine.todayTotalInputTokens + engine.todayTotalCacheReadTokens) * 100)
-                    : 0
-                Text("Cache hit: \(cacheRate)%")
-                    .font(.system(size: 10).monospacedDigit())
-                    .foregroundStyle(.purple)
-            }
-        }
-    }
-
-    // ─────────────────────────────────────────
-    // MARK: - Insights
-    // ─────────────────────────────────────────
-
-    var insightCard: some View {
-        PLCard {
-            VStack(alignment: .leading, spacing: 0) {
-                SectionLabel("Smart insights")
-                    .padding(.bottom, 8)
-                if engine.efficiencyScore.insights.isEmpty {
-                    Text("Insights will appear once you start a session")
-                        .font(.system(size: 11))
-                        .foregroundStyle(.secondary)
-                } else {
-                    ForEach(engine.efficiencyScore.insights) { insight in
-                        InsightRow(insight: insight)
-                    }
-                }
-            }
-        }
-    }
-
-    // ─────────────────────────────────────────
-    // MARK: - Session Comparison
-    // ─────────────────────────────────────────
-
-    var sessionComparisonCard: some View {
-        PLCard {
-            VStack(alignment: .leading, spacing: 10) {
-                SectionLabel("Today vs yesterday")
-                let comp = engine.sessionComparison
-                HStack {
-                    ComparisonColumn(
-                        label: "Tokens",
-                        today: formatTokens(comp.today?.totalTokens ?? 0),
-                        delta: comp.tokenDelta.map { Double($0) }
-                    )
-                    Divider().frame(height: 40).opacity(0.3)
-                    ComparisonColumn(
-                        label: "Cost",
-                        today: String(format: "$%.2f", comp.today?.totalCostUSD ?? 0),
-                        delta: comp.costDelta
-                    )
-                    Divider().frame(height: 40).opacity(0.3)
-                    ComparisonColumn(
-                        label: "Sessions",
-                        today: "\(comp.today?.sessionCount ?? 0)",
-                        delta: comp.sessionDelta.map { Double($0) }
-                    )
-                }
-            }
-        }
-    }
-
-    // ─────────────────────────────────────────
     // MARK: - Helpers
-    // ─────────────────────────────────────────
 
-    func formatTokens(_ n: Int) -> String { _formatTokens(n) }
-
-    func gradeColor(_ score: Int) -> Color {
-        switch score {
-        case 80...: .green
-        case 60...: .yellow
-        case 40...: .orange
-        default:    .red
-        }
+    func notice(_ text: String, color: Color) -> some View {
+        Text(text)
+            .font(.system(size: 11))
+            .foregroundStyle(color)
+            .fixedSize(horizontal: false, vertical: true)
+            .frame(maxWidth: .infinity, alignment: .leading)
     }
 
     func openSettings() {
@@ -301,20 +162,18 @@ struct PopoverView: View {
     }
 }
 
-// ─────────────────────────────────────────
-// MARK: - Helpers
-// ─────────────────────────────────────────
-
-private func _formatTokens(_ n: Int) -> String {
-    let formatter = NumberFormatter()
-    formatter.numberStyle = .decimal
-    formatter.groupingSeparator = ","
-    return formatter.string(from: NSNumber(value: n)) ?? "\(n)"
+extension CostCheck {
+    var explanation: String {
+        switch self {
+        case .notChecked:            "Claude Code has not recorded a total to check against yet."
+        case .matches:               "Within 1% of Claude Code's own total."
+        case .notItemized(let usd):  "Includes \(usd.formatted(.currency(code: "USD"))) that Claude Code recorded but did not itemize."
+        case .disagrees:             "Higher than Claude Code's own total. Treat this as an estimate."
+        }
+    }
 }
 
-// ─────────────────────────────────────────
 // MARK: - Sub-components
-// ─────────────────────────────────────────
 
 struct PLCard<Content: View>: View {
     let content: () -> Content
@@ -404,89 +263,9 @@ struct TokenRowView: View {
                 }
             }
             .frame(width: 70, height: 4)
-            Text(_formatTokens(value))
+            Text(value.formatted())
                 .font(.system(size: 12, weight: .medium).monospacedDigit())
-                .frame(width: 70, alignment: .trailing)
+                .frame(width: 84, alignment: .trailing)
         }
-    }
-}
-
-struct RateLimitRow: View {
-    let label: String; let usedPct: Double; let resetIn: TimeInterval
-    var barColor: Color {
-        switch usedPct {
-        case ..<50: .green
-        case ..<75: .yellow
-        case ..<90: .orange
-        default:    .red
-        }
-    }
-    var body: some View {
-        VStack(spacing: 4) {
-            HStack {
-                Text(label).font(.system(size: 11)).foregroundStyle(.secondary)
-                Spacer()
-                Text(String(format: "%.0f%%", usedPct))
-                    .font(.system(size: 11, weight: .medium).monospacedDigit())
-                Text("· resets \(RateLimit.formatTimeInterval(resetIn))")
-                    .font(.system(size: 10)).foregroundStyle(.tertiary)
-            }
-            GeometryReader { g in
-                ZStack(alignment: .leading) {
-                    RoundedRectangle(cornerRadius: 3).fill(barColor.opacity(0.1)).frame(height: 5)
-                    RoundedRectangle(cornerRadius: 3).fill(barColor)
-                        .frame(width: g.size.width * CGFloat(usedPct / 100), height: 5)
-                        .animation(.easeOut, value: usedPct)
-                }
-            }
-            .frame(height: 5)
-        }
-    }
-}
-
-struct InsightRow: View {
-    let insight: EfficiencyScore.Insight
-    var color: Color {
-        switch insight.severity {
-        case .info:     .blue
-        case .warning:  .orange
-        case .critical: .red
-        }
-    }
-    var body: some View {
-        HStack(alignment: .top, spacing: 8) {
-            Image(systemName: insight.icon)
-                .font(.system(size: 11))
-                .foregroundStyle(color)
-                .frame(width: 16, alignment: .center)
-                .padding(.top, 1)
-            Text(insight.message)
-                .font(.system(size: 11))
-                .foregroundStyle(.secondary)
-                .fixedSize(horizontal: false, vertical: true)
-            Spacer(minLength: 0)
-        }
-        .padding(.vertical, 5)
-        .overlay(alignment: .bottom) {
-            Divider().opacity(0.2)
-        }
-    }
-}
-
-struct ComparisonColumn: View {
-    let label: String; let today: String; let delta: Double?
-    var body: some View {
-        VStack(spacing: 2) {
-            Text(label).font(.system(size: 10)).foregroundStyle(.tertiary)
-            Text(today).font(.system(size: 14, weight: .semibold).monospacedDigit())
-            if let delta {
-                HStack(spacing: 2) {
-                    Image(systemName: delta >= 0 ? "arrow.up" : "arrow.down").font(.system(size: 8))
-                    Text(delta >= 0 ? "more" : "less").font(.system(size: 9))
-                }
-                .foregroundStyle(delta >= 0 ? .orange : .green)
-            }
-        }
-        .frame(maxWidth: .infinity)
     }
 }

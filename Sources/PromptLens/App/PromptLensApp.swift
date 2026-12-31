@@ -2,6 +2,7 @@
 // Entry point. Menu bar only — no Dock icon.
 import SwiftUI
 import AppKit
+import PromptLensCore
 
 @main
 struct PromptLensApp: App {
@@ -48,7 +49,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
         // React to context health changes → update icon tint
         Task { @MainActor in
-            for await _ in engine.$activeSessions.values {
+            for await _ in engine.$context.values {
                 self.updateMenuBarIcon()
             }
         }
@@ -113,7 +114,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         popover.performClose(nil)
         if settingsWindow == nil {
             let window = NSWindow(
-                contentRect: NSRect(x: 0, y: 0, width: 420, height: 300),
+                contentRect: NSRect(x: 0, y: 0, width: 420, height: 280),
                 styleMask:   [.titled, .closable],
                 backing:     .buffered,
                 defer:       false
@@ -134,12 +135,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     private func setupPopover() {
         popover = NSPopover()
-        popover.contentSize = NSSize(width: 340, height: 540)
+        popover.contentSize = NSSize(width: 340, height: 460)
         popover.behavior    = .transient
         popover.animates    = true
 
-        // Inject the same engine into the popover so it doesn't start its own
-        let rootView = PopoverView()
+        // One engine for the whole app
+        let rootView = PopoverView(engine: engine)
         popover.contentViewController = NSHostingController(rootView: rootView)
     }
 }
