@@ -1,12 +1,13 @@
-// promptlens-eval: checks calculated costs against the totals Claude Code records. Prints numbers only.
+// promptlens-eval: scores the detectors, and checks calculated costs against the totals Claude Code records. Prints numbers only.
 import Foundation
 import PromptLensBenchmark
 import PromptLensCore
 
-if CommandLine.arguments.dropFirst().first == "tuning" {
-    let tuning = Benchmark(.tuning)
-    for row in tuning.rows { print(row.scenario.isWaste ? "waste    " : "near miss", "\(row.flagged)/\(row.cases) flagged", row.scenario.kind.rawValue, row.scenario.name) }
-    for (kind, score) in tuning.scores.sorted(by: { $0.key.rawValue < $1.key.rawValue }) { print(kind.rawValue, "precision", score.precision, "recall", score.recall) }
+// "promptlens-eval detectors" scores the detectors. Add "--write" to update docs/DETECTORS.md.
+if CommandLine.arguments.dropFirst().first == "detectors" {
+    let report = DetectorReport.markdown()
+    print(report, terminator: "")
+    if CommandLine.arguments.contains("--write") { try report.write(toFile: "docs/DETECTORS.md", atomically: true, encoding: .utf8) }
     exit(0)
 }
 
@@ -34,3 +35,8 @@ print("Replies: \(ledger.calls.count) in \(costs.count) sessions. Unreadable lin
 print("Sessions checked: \(checked.count). Within 1%: \(within(0.01)). Within 5%: \(within(0.05)). Calculated above recorded: \(checked.filter { $0.check == .disagrees }.count)")
 print(String(format: "Recorded $%.2f, itemized $%.2f (%.1f%%)", recorded, calculated, recorded > 0 ? calculated / recorded * 100 : 0))
 print(String(format: "First read %.2f s, refresh %.0f ms", firstRead, secondRead * 1000))
+
+for kind in Finding.Kind.allCases {
+    let found = ledger.sessionIDs().map { ledger.findings(session: $0).filter { $0.kind == kind } }.filter { !$0.isEmpty }
+    print(String(format: "%@: %d in %d sessions, about $%.2f", kind.rawValue, found.joined().count, found.count, found.joined().reduce(0) { $0 + ($1.value ?? 0) }))
+}

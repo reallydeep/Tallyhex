@@ -11,13 +11,13 @@ Version 2 is in progress. See [the plan](docs/PLAN.md).
 - **Whether the total checks out**, and any amount Claude Code recorded but did not itemize
 - **Context**: how full the latest session's context window is
 
-Choose **All sessions** to see the past week. Each session opens as a statement with its full breakdown and a timeline. Select any block to see the log record behind it. The arrow keys, Tab, Home, End, Cmd = and Cmd - all work.
+Choose **All sessions** to see the past week. Each session opens as a statement with its full breakdown and a timeline. Select any block to see the log record behind it. "Worth checking" lists possible waste: retry loops, repeated reads and expired caches. On synthetic held-out cases the rules raised no false alarms, but they miss 19% to 50% of the waste, depending on the detector. See [docs/DETECTORS.md](docs/DETECTORS.md). The arrow keys, Tab, Home, End, Cmd = and Cmd - all work.
 
 On a subscription, dollar amounts are not a bill. If you pay per token, change the wording in Settings.
 
 ## Privacy
 
-PromptLens only reads `~/.claude/projects`. It makes no network requests, needs no API key, and stores nothing from your conversations. Prompts and tool results are read only for when they arrived and whether a tool failed. Session titles and folder names appear in the window and are not saved.
+PromptLens only reads `~/.claude/projects`. It makes no network requests, needs no API key, and stores nothing from your conversations. Prompts and tool results are read only for when they arrived, whether a tool failed, and whether two results are the same. Commands and results are compared by hashes that change every launch and are never saved. Findings you mark as "Not a problem" are saved by ID only. Session titles and folder names appear in the window and are not saved.
 
 ## Run it
 

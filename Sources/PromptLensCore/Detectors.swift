@@ -22,7 +22,10 @@ extension Ledger {
         let threads = Dictionary(grouping: calls.values.filter { $0.sessionID == session }, by: \.thread)
         let found = threads.flatMap { thread, calls in
             let calls = calls.sorted { ($0.timestamp, $0.id) < ($1.timestamp, $1.id) }
-            return repeats(in: calls, thread: thread) + expiredCaches(in: calls, thread: thread)
+            let expired = expiredCaches(in: calls, thread: thread)
+            // A reload is already counted there, so a repeat in the same reply must not count it again.
+            let reloads = Dictionary(expired.map { ($0.finding.evidence[1], $0.finding.value ?? 0) }, uniquingKeysWith: +)
+            return repeats(in: calls, thread: thread, reloads: reloads) + expired
         }
         return found.sorted { ($0.start, $0.finding.id) < ($1.start, $1.finding.id) }.map(\.finding)
     }
@@ -31,12 +34,12 @@ extension Ledger {
     private enum Step { case prompt, compaction, finished(String, ToolUse, ToolResult, share: Double?) }
 
     /// Retry loops and repeated reads, found by replaying one thread in order.
-    private func repeats(in calls: [ApiCall], thread: String) -> [Found] {
+    private func repeats(in calls: [ApiCall], thread: String, reloads: [String: Double]) -> [Found] {
         var steps: [(time: Date, step: Step)] = (prompts[thread] ?? []).map { ($0, .prompt) } + (compactions[thread] ?? []).map { ($0, .compaction) }
         for call in calls {
             for (id, tool) in call.tools {
                 guard let result = results[id] else { continue }
-                steps.append((result.end, .finished(id, tool, result, share: call.cost.map { $0 / Double(call.tools.count) })))
+                steps.append((result.end, .finished(id, tool, result, share: call.cost.map { ($0 - (reloads[call.id] ?? 0)) / Double(call.tools.count) })))
             }
         }
         steps.sort { $0.time < $1.time }

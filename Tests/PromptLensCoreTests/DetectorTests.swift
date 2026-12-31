@@ -151,6 +151,16 @@ final class DetectorTests: XCTestCase {
 
     // MARK: General
 
+    func testOneCostIsNeverCountedInTwoFindings() throws {
+        read() // 50,000 output tokens, $1
+        lines.append(Log.reply("big", at: "2027-01-04T08:03:00.000Z", write1h: 200_000))
+        lines.append(Log.reply("again", at: "2027-01-04T12:00:00.000Z", output: 50_000, write1h: 200_000, tools: ["Read"], toolInput: ["file_path": "a.swift"]))
+        lines.append(Log.result(of: "again-Read", at: "2027-01-04T12:01:00.000Z", content: "text"))
+        let values = Dictionary(uniqueKeysWithValues: findings().map { ($0.kind, $0.value ?? 0) })
+        XCTAssertEqual(try XCTUnwrap(values[.cacheExpiry]), 200_000 * 7.8 / 1e6, accuracy: 1e-9)
+        XCTAssertEqual(try XCTUnwrap(values[.repeatedRead]), 1 + 200_000 * 0.2 / 1e6, accuracy: 1e-9, "the reload belongs to the expired cache")
+    }
+
     func testUnknownPriceGivesNoValue() {
         reply(at: "10:00", write1h: 200_000, model: "claude-future-9"); reply(at: "13:00", write1h: 200_000, model: "claude-future-9")
         XCTAssertEqual(findings().count, 1)

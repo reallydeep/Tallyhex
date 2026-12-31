@@ -1,6 +1,6 @@
 # PromptLens 2.0 plan
 
-Status: approved 2026-12-31 with design B and the four v2.0 features. Milestones 1, 2 and 3 are built. One Milestone 1 target was missed (see section 7). Mockups: `docs/mockups/index.html`.
+Status: approved 2026-12-31 with design B and the four v2.0 features. Milestones 1 to 4 are built. One Milestone 1 target was missed (see section 7). Mockups: `docs/mockups/index.html`.
 
 ## 1. The idea
 
@@ -99,7 +99,7 @@ Each reply's cost goes to the tools it calls, split evenly if there are several.
 
 | Detector | Flags | Does not flag |
 |---|---|---|
-| Retry loop | Same call and same error 3+ times with no edit between | A rerun after an edit |
+| Retry loop | Same call and same error 3+ times with no file change seen between | A rerun after an edit, a shell command that may change files, or a new prompt |
 | Repeated read | Same file and range read again, unchanged | A read after an edit or context compaction |
 | Cache expiry | A large cache rebuild after an idle gap | First call, or a model change |
 
@@ -131,7 +131,7 @@ Tool time is measured from call to result, so it can include waiting for approva
 ### Privacy
 
 - Everything stays on the Mac. No account and no analytics.
-- Prompts, replies, file contents and raw commands are never stored. Tool inputs are kept only as a hash salted per Mac.
+- Prompts, replies, file contents and raw commands are never stored. Tool inputs and results are kept only in memory, as hashes that are random per launch.
 - Evidence text is read from the original log when you open it.
 - Milestone 1 removes the API key field and the background API requests.
 - Tests, screenshots and demos use synthetic sessions only.
@@ -179,10 +179,10 @@ Each one ends with an app that runs.
 - [x] The window works by keyboard alone, driven in the real app: list, timeline, zoom and close
 
 ### 4. Detectors with proof
-- [ ] At least 200 synthetic cases, split into tuning and held-out sets, including near misses
-- [ ] Held-out precision is at least 0.90, or the detector does not ship
-- [ ] One command reproduces the published precision and recall
-- [ ] The report says the results come from synthetic data
+- [x] At least 200 synthetic cases, split into tuning and held-out sets, including near misses (104 and 208)
+- [x] Held-out precision is at least 0.90, or the detector does not ship (1.00 for all three; recall 0.50, 0.75 and 0.81)
+- [x] One command reproduces the published precision and recall
+- [x] The report says the results come from synthetic data
 
 ### 5. Free launch
 - [ ] A clean Mac user account can install from the published steps

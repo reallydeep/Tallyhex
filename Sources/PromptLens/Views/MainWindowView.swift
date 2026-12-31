@@ -88,17 +88,21 @@ struct SessionDetail: View {
     let ledger: Ledger
     let updated: Date?
     @State private var details: Details?
+    @State private var selection: String?
+    @State private var evidence: Set<String> = []
     @AppStorage("billingMode") private var billingMode: BillingMode = .plan
 
     struct Details: Sendable {
         let statement: Statement
         let check: CostCheck
         let timeline: Timeline
+        let findings: [Finding]
     }
 
     /// Built off the main thread, so a refresh never interrupts scrolling.
     private nonisolated static func build(_ session: String, from ledger: Ledger) async -> Details {
-        Details(statement: ledger.statement(session: session), check: ledger.cost(session: session).check, timeline: ledger.timeline(session: session))
+        Details(statement: ledger.statement(session: session), check: ledger.cost(session: session).check, timeline: ledger.timeline(session: session),
+                findings: ledger.findings(session: session))
     }
 
     var body: some View {
@@ -122,7 +126,15 @@ struct SessionDetail: View {
                         .font(.system(size: 12)).foregroundStyle(.secondary)
                 }
                 CauseTable(statement: details.statement)
-                TimelineSection(timeline: details.timeline) {
+                if !details.findings.isEmpty {
+                    FindingsSection(findings: details.findings, timeline: details.timeline) { finding in
+                        evidence = Set(finding.evidence)
+                        // For an expired cache the reload matters. For repeats, start with the first.
+                        selection = finding.kind == .cacheExpiry ? finding.evidence.last : finding.evidence.first
+                        DispatchQueue.main.async { page.scrollTo("end", anchor: .bottom) }
+                    }
+                }
+                TimelineSection(timeline: details.timeline, evidence: evidence, selection: $selection) {
                     // The details appear on the next layout pass.
                     DispatchQueue.main.async { page.scrollTo("end", anchor: .bottom) }
                 }

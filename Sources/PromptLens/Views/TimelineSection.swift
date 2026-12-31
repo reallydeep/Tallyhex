@@ -5,9 +5,11 @@ import PromptLensCore
 
 struct TimelineSection: View {
     let timeline: Timeline
+    /// Blocks behind the finding being looked at.
+    let evidence: Set<String>
+    @Binding var selection: String?
     /// Called when a block is selected, so the page can bring its details into view.
     let onSelect: () -> Void
-    @State private var selection: String?
     @State private var zoom: CGFloat = 1
     @State private var viewport: CGFloat = 600
     @FocusState private var isFocused: Bool
@@ -56,7 +58,7 @@ struct TimelineSection: View {
                 ScrollView(.horizontal) {
                     LazyHStack(alignment: .top, spacing: 0) {
                         ForEach(0..<tileCount, id: \.self) { index in
-                            TimelineTile(timeline: timeline, index: index, fullWidth: viewport * zoom, selection: selection)
+                            TimelineTile(timeline: timeline, index: index, fullWidth: viewport * zoom, selection: selection, evidence: evidence)
                                 .equatable()
                                 .id(index)
                                 .onTapGesture { select(at: $0, tile: index) }
@@ -179,6 +181,7 @@ struct TimelineTile: View, Equatable {
     let index: Int
     let fullWidth: CGFloat
     let selection: String?
+    let evidence: Set<String>
 
     /// The last slice is cut where the session ends.
     private var tileWidth: CGFloat { min(Self.width, fullWidth - CGFloat(index) * Self.width) }
@@ -205,6 +208,9 @@ struct TimelineTile: View, Equatable {
                     let box = CGRect(x: start, y: CGFloat(row) * Self.laneHeight + 5, width: end - start, height: Self.laneHeight - 10)
                     let shape = Path(roundedRect: box, cornerRadius: min(3, box.width / 2), style: .continuous)
                     context.fill(shape, with: .color(color(event)))
+                    if evidence.contains(event.id) {
+                        context.stroke(Path(roundedRect: box.insetBy(dx: -2, dy: -2), cornerRadius: 4, style: .continuous), with: .color(Theme.warning), lineWidth: 1.5)
+                    }
                     if event.id == selection {
                         context.stroke(Path(roundedRect: box.insetBy(dx: -2, dy: -2), cornerRadius: 4, style: .continuous), with: .color(.primary), lineWidth: 1.5)
                     }

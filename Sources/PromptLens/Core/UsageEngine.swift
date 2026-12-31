@@ -12,6 +12,8 @@ struct Snapshot {
     var hours: [Double] = []
     var session: SessionCost?
     var context: Context?
+    /// Possible waste in the latest session.
+    var findings: [Finding] = []
     /// Replies left out of today's total, by model, because the price is unknown.
     var unpriced: [String: Int] = [:]
     var unreadableLines = 0
@@ -86,6 +88,7 @@ final class UsageEngine: ObservableObject {
         next.hours = ledger.hourly(from: midnight, now: now)
         if let id = ledger.latestSessionID() {
             next.session = ledger.cost(session: id)
+            next.findings = ledger.findings(session: id)
             next.context = ledger.context(session: id).map { .init(used: $0.used, window: $0.window) }
         }
         let missing = ledger.calls(from: midnight, to: .distantFuture).filter { $0.cost == nil }

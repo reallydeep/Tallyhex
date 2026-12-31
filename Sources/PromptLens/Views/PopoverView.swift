@@ -20,6 +20,7 @@ struct PopoverContent: View {
     let openSettings: () -> Void
     let openWindow: () -> Void
     @AppStorage("billingMode") private var billingMode: BillingMode = .plan
+    @AppStorage(Dismissed.key) private var dismissed = Dismissed()
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
@@ -94,6 +95,18 @@ struct PopoverContent: View {
             .font(.system(size: 13))
             .padding(16)
             .accessibilityElement(children: .combine)
+
+            let findings = snapshot.findings.filter { !dismissed.ids.contains($0.id) }
+            if !findings.isEmpty {
+                HStack(alignment: .firstTextBaseline) {
+                    Label { Text(findings.count == 1 ? findings[0].title : "\(findings.count) things worth checking").fixedSize(horizontal: false, vertical: true) }
+                        icon: { Image(systemName: "exclamationmark.triangle").foregroundStyle(Theme.warning) }
+                    Spacer()
+                    Button("See why", action: openWindow).buttonStyle(.link).tint(Theme.accent).foregroundStyle(Theme.accent)
+                }
+                .font(.system(size: 12.5))
+                .padding(.horizontal, 16).padding(.bottom, 16)
+            }
         }
     }
 
