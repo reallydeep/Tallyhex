@@ -44,6 +44,6 @@ public actor LogReader {
         return lineStart
     }
 
-    /// Replies, recorded totals, titles, and the rows that say when a prompt or tool result arrived. Everything else is skipped unparsed.
-    private static let markers = [#""usage""#, #""cost-state""#, #""type":"user""#, #""ai-title""#].map { Array($0.utf8) }
+    /// Replies, recorded totals, titles, compactions, and the rows that say when a prompt or tool result arrived. Everything else is skipped unparsed.
+    private static let markers = [#""usage""#, #""cost-state""#, #""type":"user""#, #""ai-title""#, #""compact_boundary""#].map { Array($0.utf8) }
 }

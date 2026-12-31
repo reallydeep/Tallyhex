@@ -10,8 +10,9 @@ let package = Package(
     ],
     targets: [
         .target(name: "PromptLensCore"),
+        .target(name: "PromptLensBenchmark", dependencies: ["PromptLensCore"]),
         .executableTarget(name: "PromptLens", dependencies: ["PromptLensCore"]),
-        .executableTarget(name: "promptlens-eval", dependencies: ["PromptLensCore"]),
-        .testTarget(name: "PromptLensCoreTests", dependencies: ["PromptLensCore"])
+        .executableTarget(name: "promptlens-eval", dependencies: ["PromptLensCore", "PromptLensBenchmark"]),
+        .testTarget(name: "PromptLensCoreTests", dependencies: ["PromptLensCore", "PromptLensBenchmark"])
     ]
 )

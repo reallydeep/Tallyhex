@@ -1,6 +1,14 @@
 // promptlens-eval: checks calculated costs against the totals Claude Code records. Prints numbers only.
 import Foundation
+import PromptLensBenchmark
 import PromptLensCore
+
+if CommandLine.arguments.dropFirst().first == "tuning" {
+    let tuning = Benchmark(.tuning)
+    for row in tuning.rows { print(row.scenario.isWaste ? "waste    " : "near miss", "\(row.flagged)/\(row.cases) flagged", row.scenario.kind.rawValue, row.scenario.name) }
+    for (kind, score) in tuning.scores.sorted(by: { $0.key.rawValue < $1.key.rawValue }) { print(kind.rawValue, "precision", score.precision, "recall", score.recall) }
+    exit(0)
+}
 
 let root = CommandLine.arguments.dropFirst().first.map { URL(fileURLWithPath: $0) }
     ?? FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent(".claude/projects")

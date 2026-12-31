@@ -15,17 +15,29 @@ public struct ApiCall: Equatable, Sendable {
     /// When the model started on this reply: the prompt, tool result or reply just before it.
     public var start: Date? = nil
     public var end: Date? = nil
+    /// The main conversation or one subagent. Each has its own memory and cache.
+    public var thread = ""
 }
 
 public struct ToolUse: Equatable, Sendable {
     public let name: String
     public let start: Date
+    /// Tells two calls apart without keeping what they asked for. Hashes are random per launch and never saved.
+    public var input = 0
+    /// The file it names, as a hash. 0 when there is none.
+    public var file = 0
+    /// Might have changed a file, as far as the call shows.
+    public var mayChangeFiles = false
+    /// Waits for something outside, so failing again is expected.
+    public var waits = false
     public init(name: String, start: Date) { self.name = name; self.start = start }
 }
 
 public struct ToolResult: Equatable, Sendable {
     public let end: Date
     public let failed: Bool
+    /// Tells two results apart. Errors that differ only in numbers or IDs count as the same.
+    public var content = 0
 }
 
 public enum CostCheck: Equatable, Sendable {
@@ -60,6 +72,9 @@ public struct Ledger: Sendable {
     /// The latest moment seen for a session's main thread, or for one of its subagents.
     private var clock: [String: Date] = [:]
     private var titles: [String: String] = [:]
+    /// When the user wrote something, and when the conversation was compacted, per thread.
+    private(set) var prompts: [String: [Date]] = [:]
+    private(set) var compactions: [String: [Date]] = [:]
     private var folders: [String: String] = [:]
 
     public init() {}
@@ -92,6 +107,10 @@ public struct Ledger: Sendable {
             readTimes(of: row, thread: thread)
             return
         }
+        if row["subtype"] as? String == "compact_boundary" {
+            if let time = (row["timestamp"] as? String).flatMap(Self.date) { compactions[thread, default: []].append(time) }
+            return
+        }
 
         guard let message = row["message"] as? [String: Any], message["role"] as? String == "assistant",
               let usage = message["usage"] as? [String: Any], message["model"] as? String != "<synthetic>" else { return }
@@ -112,7 +131,7 @@ public struct Ledger: Sendable {
         // One reply can span several rows that share an ID and repeat the same usage. Each row may add a tool.
         var tools = calls[id]?.tools ?? [:]
         for block in message["content"] as? [[String: Any]] ?? [] where block["type"] as? String == "tool_use" {
-            if let use = block["id"] as? String, let name = block["name"] as? String { tools[use] = ToolUse(name: name, start: time) }
+            if let use = block["id"] as? String, let name = block["name"] as? String { tools[use] = ToolUse(name: name, start: time, arguments: block["input"] as? [String: Any] ?? [:]) }
         }
         if !isSubagent, folders[session] == nil, let folder = row["cwd"] as? String {
             folders[session] = URL(fileURLWithPath: folder).lastPathComponent
@@ -124,16 +143,21 @@ public struct Ledger: Sendable {
                             cost: Pricing.cost(model: model, tokens: tokens, fast: usage["speed"] as? String == "fast",
                                                usOnly: usage["inference_geo"] as? String == "us"),
                             tools: tools, agent: row["attributionAgent"] as? String,
-                            start: start, end: max(time, calls[id]?.end ?? .distantPast))
+                            start: start, end: max(time, calls[id]?.end ?? .distantPast), thread: thread)
     }
 
-    /// Prompts and tool results are read only for when they arrived and whether a tool failed. Their text is not kept.
+    /// Prompts and tool results are read only for when they arrived, whether a tool failed, and whether two results are the same. Their text is not kept.
     private mutating func readTimes(of row: [String: Any], thread: String) {
         guard let time = (row["timestamp"] as? String).flatMap(Self.date) else { return }
         clock[thread] = max(time, clock[thread] ?? .distantPast)
-        let blocks = (row["message"] as? [String: Any])?["content"] as? [[String: Any]] ?? []
+        let content = (row["message"] as? [String: Any])?["content"], blocks = content as? [[String: Any]] ?? []
+        if row["isMeta"] as? Bool != true, content is String || blocks.contains(where: { $0["type"] as? String == "text" }) {
+            prompts[thread, default: []].append(time)
+        }
         for block in blocks where block["type"] as? String == "tool_result" {
-            if let use = block["tool_use_id"] as? String { results[use] = ToolResult(end: time, failed: block["is_error"] as? Bool ?? false) }
+            guard let use = block["tool_use_id"] as? String else { continue }
+            let failed = block["is_error"] as? Bool ?? false
+            results[use] = ToolResult(end: time, failed: failed, content: Fingerprint.of(block["content"] ?? "", ignoringNumbers: failed))
         }
     }
 
