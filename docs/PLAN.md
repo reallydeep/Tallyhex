@@ -1,6 +1,6 @@
 # PromptLens 2.0 plan
 
-Status: approved 2026-12-31 with design B and the four v2.0 features. Milestones 1 and 2 are built. One Milestone 1 target was missed (see section 7). Mockups: `docs/mockups/index.html`.
+Status: approved 2026-12-31 with design B and the four v2.0 features. Milestones 1, 2 and 3 are built. One Milestone 1 target was missed (see section 7). Mockups: `docs/mockups/index.html`.
 
 ## 1. The idea
 
@@ -93,7 +93,7 @@ OpenTelemetry waits because its GenAI conventions are [still in development](htt
 
 ### How cost by cause works
 
-Each reply's cost goes to the tools it calls, split evenly if there are several. A reply with no tool call goes to Conversation. The MCP server comes from the tool name, which is exact. Subagent calls go to the subagent. Skills are not a cause, because a skill overlaps with the tools it uses. They can become a separate view in Milestone 3. This is an allocation rule, not a measured fact, so the app explains it. Causes always add up to the total, to the cent. Amounts Claude Code did not itemize get their own line. They count toward a day only when the whole session happened that day.
+Each reply's cost goes to the tools it calls, split evenly if there are several. A reply with no tool call goes to Conversation. The MCP server comes from the tool name, which is exact. Subagent calls go to the subagent. Skills are not a cause, because a skill overlaps with the tools it uses. They can become a separate view later. This is an allocation rule, not a measured fact, so the app explains it. Causes always add up to the total, to the cent. Amounts Claude Code did not itemize get their own line. They count toward a day only when the whole session happened that day.
 
 ### First three detectors
 
@@ -174,9 +174,9 @@ Each one ends with an app that runs.
 - [x] VoiceOver reads the total, causes and context gauge in order
 
 ### 3. Main window and timeline
-- [ ] A 5,000-event session scrolls without visible stutter, checked in Instruments
-- [ ] Every timeline block traces to a log record
-- [ ] The window works by keyboard alone
+- [x] A 5,000-event session scrolls without visible stutter. Measured by moving the real scroll view every frame, not in Instruments, because simulated scroll events could not be confirmed to move it: 0 late frames in 958 at 120 Hz, slowest 5.5 ms of the 8.3 ms available
+- [x] Every timeline block traces to a log record
+- [x] The window works by keyboard alone, driven in the real app: list, timeline, zoom and close
 
 ### 4. Detectors with proof
 - [ ] At least 200 synthetic cases, split into tuning and held-out sets, including near misses

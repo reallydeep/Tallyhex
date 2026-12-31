@@ -20,7 +20,7 @@ final class LogReaderTests: XCTestCase {
     }
 
     func testReadingInPiecesMatchesReadingAtOnce() async throws {
-        let text = [Log.reply("m1", output: 10), Log.reply("m1", output: 10), Log.reply("m2", output: 20), Log.recorded(3, start: 1)].joined(separator: "\n") + "\n"
+        let text = [Log.title("T"), Log.prompt(at: "2027-01-04T09:59:00.000Z"), Log.reply("m1", output: 10, tools: ["Bash"]), Log.reply("m1", output: 10), Log.result(of: "m1-Bash", at: "2027-01-04T10:01:00.000Z"), Log.reply("m2", output: 20), Log.recorded(3, start: 1)].joined(separator: "\n") + "\n"
         let pieces = LogReader(root: root)
         let bytes = Array(text.utf8)
         for start in stride(from: 0, to: bytes.count, by: 97) {
@@ -32,6 +32,8 @@ final class LogReaderTests: XCTestCase {
         XCTAssertEqual(whole.calls.count, 2)
         XCTAssertEqual(split.calls, whole.calls)
         XCTAssertEqual(split.cost(session: "s1"), whole.cost(session: "s1"))
+        XCTAssertEqual(split.timeline(session: "s1"), whole.timeline(session: "s1"))
+        XCTAssertEqual(whole.sessions(from: .distantPast).first?.title, "T")
         XCTAssertEqual(split.unreadableLines, 0)
     }
 

@@ -9,9 +9,23 @@ public struct ApiCall: Equatable, Sendable {
     public let tokens: TokenCounts
     public let isSubagent: Bool
     public let cost: Double?
-    /// Tool names by use ID. Inputs are never kept.
-    public var tools: [String: String] = [:]
+    /// By use ID. Inputs are never kept.
+    public var tools: [String: ToolUse] = [:]
     public var agent: String? = nil
+    /// When the model started on this reply: the prompt, tool result or reply just before it.
+    public var start: Date? = nil
+    public var end: Date? = nil
+}
+
+public struct ToolUse: Equatable, Sendable {
+    public let name: String
+    public let start: Date
+    public init(name: String, start: Date) { self.name = name; self.start = start }
+}
+
+public struct ToolResult: Equatable, Sendable {
+    public let end: Date
+    public let failed: Bool
 }
 
 public enum CostCheck: Equatable, Sendable {
@@ -36,11 +50,17 @@ public struct Ledger: Sendable {
     public private(set) var calls: [String: ApiCall] = [:]
     /// Lines that look like usage but could not be read. Shown to the user, so a log format change is noticed.
     public private(set) var unreadableLines = 0
+    /// By tool use ID.
+    public private(set) var results: [String: ToolResult] = [:]
 
     /// Claude Code's running total restarts each time a session is resumed, so totals are kept per run.
     private var recordedRuns: [String: [Int: Double]] = [:]
     private var lastMainReply: [String: Date] = [:]
     private var recordedThrough: [String: Date] = [:]
+    /// The latest moment seen for a session's main thread, or for one of its subagents.
+    private var clock: [String: Date] = [:]
+    private var titles: [String: String] = [:]
+    private var folders: [String: String] = [:]
 
     public init() {}
 
@@ -63,6 +83,16 @@ public struct Ledger: Sendable {
             return
         }
 
+        if row["type"] as? String == "ai-title" {
+            titles[session] = row["aiTitle"] as? String
+            return
+        }
+        let thread = session + "/" + (row["agentId"] as? String ?? "")
+        if row["type"] as? String == "user" {
+            readTimes(of: row, thread: thread)
+            return
+        }
+
         guard let message = row["message"] as? [String: Any], message["role"] as? String == "assistant",
               let usage = message["usage"] as? [String: Any], message["model"] as? String != "<synthetic>" else { return }
         guard let id = message["id"] as? String, let model = message["model"] as? String,
@@ -82,13 +112,29 @@ public struct Ledger: Sendable {
         // One reply can span several rows that share an ID and repeat the same usage. Each row may add a tool.
         var tools = calls[id]?.tools ?? [:]
         for block in message["content"] as? [[String: Any]] ?? [] where block["type"] as? String == "tool_use" {
-            if let use = block["id"] as? String, let name = block["name"] as? String { tools[use] = name }
+            if let use = block["id"] as? String, let name = block["name"] as? String { tools[use] = ToolUse(name: name, start: time) }
         }
+        if !isSubagent, folders[session] == nil, let folder = row["cwd"] as? String {
+            folders[session] = URL(fileURLWithPath: folder).lastPathComponent
+        }
+        let start = calls[id].map(\.start) ?? clock[thread].map { min($0, time) }
+        clock[thread] = max(time, clock[thread] ?? .distantPast)
         calls[id] = ApiCall(id: id, sessionID: session, model: model, timestamp: calls[id]?.timestamp ?? time, tokens: tokens,
                             isSubagent: isSubagent,
                             cost: Pricing.cost(model: model, tokens: tokens, fast: usage["speed"] as? String == "fast",
                                                usOnly: usage["inference_geo"] as? String == "us"),
-                            tools: tools, agent: row["attributionAgent"] as? String)
+                            tools: tools, agent: row["attributionAgent"] as? String,
+                            start: start, end: max(time, calls[id]?.end ?? .distantPast))
+    }
+
+    /// Prompts and tool results are read only for when they arrived and whether a tool failed. Their text is not kept.
+    private mutating func readTimes(of row: [String: Any], thread: String) {
+        guard let time = (row["timestamp"] as? String).flatMap(Self.date) else { return }
+        clock[thread] = max(time, clock[thread] ?? .distantPast)
+        let blocks = (row["message"] as? [String: Any])?["content"] as? [[String: Any]] ?? []
+        for block in blocks where block["type"] as? String == "tool_result" {
+            if let use = block["tool_use_id"] as? String { results[use] = ToolResult(end: time, failed: block["is_error"] as? Bool ?? false) }
+        }
     }
 
     private static func date(_ text: String) -> Date? {
@@ -101,6 +147,8 @@ public struct Ledger: Sendable {
     public func calls(from: Date, to: Date) -> [ApiCall] {
         calls.values.filter { $0.timestamp >= from && $0.timestamp < to }.sorted { $0.timestamp < $1.timestamp }
     }
+
+    public func title(session: String) -> String { titles[session] ?? folders[session] ?? "Untitled session" }
 
     public func sessionIDs() -> Set<String> { Set(calls.values.map(\.sessionID)) }
 

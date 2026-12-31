@@ -11,11 +11,13 @@ Version 2 is in progress. See [the plan](docs/PLAN.md).
 - **Whether the total checks out**, and any amount Claude Code recorded but did not itemize
 - **Context**: how full the latest session's context window is
 
+Choose **All sessions** to see the past week. Each session opens as a statement with its full breakdown and a timeline. Select any block to see the log record behind it. The arrow keys, Tab, Home, End, Cmd = and Cmd - all work.
+
 On a subscription, dollar amounts are not a bill. If you pay per token, change the wording in Settings.
 
 ## Privacy
 
-PromptLens only reads `~/.claude/projects`. It makes no network requests, needs no API key, and stores nothing from your conversations.
+PromptLens only reads `~/.claude/projects`. It makes no network requests, needs no API key, and stores nothing from your conversations. Prompts and tool results are read only for when they arrived and whether a tool failed. Session titles and folder names appear in the window and are not saved.
 
 ## Run it
 

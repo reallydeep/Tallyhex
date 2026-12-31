@@ -38,6 +38,9 @@ public struct Statement: Equatable, Sendable {
     public struct Line: Equatable, Sendable {
         public let label: String
         public let cents: Int
+        public var uses = 0
+        /// Reply time plus tool time. Work done in parallel is counted separately.
+        public var elapsed: TimeInterval = 0
     }
     /// Largest first.
     public let lines: [Line]
@@ -45,37 +48,45 @@ public struct Statement: Equatable, Sendable {
 
     /// A reply's cost goes to the tools it asked for, split evenly. A reply with no tool counts as conversation.
     /// Replies without a known price are left out.
-    public init(calls: [ApiCall], notItemized: Double = 0) {
-        var dollars: [Cause: Double] = [:]
+    public init(calls: [ApiCall], notItemized: Double = 0, results: [String: ToolResult] = [:]) {
+        var dollars: [Cause: Double] = [:], uses: [Cause: Int] = [:], elapsed: [Cause: TimeInterval] = [:]
         for call in calls {
             guard let cost = call.cost else { continue }
-            if call.isSubagent {
-                dollars[.subagent(call.agent ?? ""), default: 0] += cost
-            } else if call.tools.isEmpty {
-                dollars[.conversation, default: 0] += cost
+            let replyTime = call.start.flatMap { start in call.end?.timeIntervalSince(start) } ?? 0
+            let toolTime = { (id: String, tool: ToolUse) in results[id].map { max(0, $0.end.timeIntervalSince(tool.start)) } ?? 0 }
+            if call.isSubagent || call.tools.isEmpty {
+                let cause = call.isSubagent ? Cause.subagent(call.agent ?? "") : .conversation
+                dollars[cause, default: 0] += cost
+                uses[cause, default: 0] += 1
+                elapsed[cause, default: 0] += replyTime + call.tools.reduce(0) { $0 + toolTime($1.key, $1.value) }
             } else {
-                for tool in call.tools.values { dollars[Cause(tool: tool), default: 0] += cost / Double(call.tools.count) }
+                for (id, tool) in call.tools {
+                    let cause = Cause(tool: tool.name), share = Double(call.tools.count)
+                    dollars[cause, default: 0] += cost / share
+                    uses[cause, default: 0] += 1
+                    elapsed[cause, default: 0] += replyTime / share + toolTime(id, tool)
+                }
             }
         }
         if notItemized > 0 { dollars[.notItemized] = notItemized }
 
         // Round every line down, then give the leftover cents to the lines that lost the most.
-        let exact = dollars.map { (label: $0.key.label, cents: $0.value * 100) }
-        totalCents = Int(exact.reduce(0) { $0 + $1.cents }.rounded())
-        var rounded = exact.map { (label: $0.label, cents: Int($0.cents), lost: $0.cents.truncatingRemainder(dividingBy: 1)) }
+        let exact = dollars.map { (cause: $0.key, label: $0.key.label, cents: $0.value * 100) }
+        totalCents = dollars.values.reduce(0, +).inCents
+        var rounded = exact.map { (cause: $0.cause, label: $0.label, cents: Int($0.cents), lost: $0.cents.truncatingRemainder(dividingBy: 1)) }
             .sorted { ($0.lost, $1.label) > ($1.lost, $0.label) }
         let leftover = totalCents - rounded.reduce(0) { $0 + $1.cents }
         for index in rounded.indices.prefix(max(0, leftover)) { rounded[index].cents += 1 }
 
-        lines = rounded.filter { $0.cents > 0 }.map { Line(label: $0.label, cents: $0.cents) }
+        lines = rounded.filter { $0.cents > 0 }.map { Line(label: $0.label, cents: $0.cents, uses: uses[$0.cause] ?? 0, elapsed: elapsed[$0.cause] ?? 0) }
             .sorted { ($0.cents, $1.label) > ($1.cents, $0.label) }
     }
 
     /// At most `count` lines. The smallest are combined into "Everything else".
     public func top(_ count: Int) -> [Line] {
         guard lines.count > count else { return lines }
-        let kept = lines.prefix(count - 1)
-        return kept + [Line(label: "Everything else", cents: totalCents - kept.reduce(0) { $0 + $1.cents })]
+        let kept = lines.prefix(count - 1), rest = lines.dropFirst(count - 1)
+        return kept + [Line(label: "Everything else", cents: rest.reduce(0) { $0 + $1.cents }, uses: rest.reduce(0) { $0 + $1.uses }, elapsed: rest.reduce(0) { $0 + $1.elapsed })]
     }
 }
 
@@ -89,7 +100,13 @@ extension Ledger {
             if case .notItemized(let usd) = cost(session: $1).check { return $0 + usd }
             return $0
         }
-        return Statement(calls: period, notItemized: missing)
+        return Statement(calls: period, notItemized: missing, results: results)
+    }
+
+    /// Always adds up to the session's total, so anything beyond the logged replies gets its own line.
+    public func statement(session: String) -> Statement {
+        let all = calls.values.filter { $0.sessionID == session }
+        return Statement(calls: all, notItemized: cost(session: session).total - all.reduce(0) { $0 + ($1.cost ?? 0) }, results: results)
     }
 
     /// API value for each hour from `from`, up to and including the hour that holds `now`.

@@ -36,5 +36,13 @@ final class PricingTests: XCTestCase {
     func testPlanUsersSeeAPIValueNotSpending() {
         XCTAssertEqual(BillingMode.plan.todayCaption, "Worth today at API prices")
         XCTAssertEqual(BillingMode.api.todayCaption, "Spent today")
+        XCTAssertEqual(BillingMode.plan.sessionCaption, "Worth at API prices")
+        XCTAssertEqual(BillingMode.api.sessionCaption, "Spent")
+    }
+
+    func testHalfCentsAlwaysRoundUp() {
+        XCTAssertEqual(1.005.inCents, 101) // 1.005 * 100 is 100.49999999999999
+        XCTAssertEqual(1.004.inCents, 100)
+        XCTAssertEqual(0.0.inCents, 0)
     }
 }

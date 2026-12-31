@@ -44,6 +44,6 @@ public actor LogReader {
         return lineStart
     }
 
-    /// Most lines hold conversation, not usage. Skipping them unparsed is faster and more private.
-    private static let markers = [Array(#""usage""#.utf8), Array(#""cost-state""#.utf8)]
+    /// Replies, recorded totals, titles, and the rows that say when a prompt or tool result arrived. Everything else is skipped unparsed.
+    private static let markers = [#""usage""#, #""cost-state""#, #""type":"user""#, #""ai-title""#].map { Array($0.utf8) }
 }

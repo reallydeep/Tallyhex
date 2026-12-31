@@ -9,7 +9,8 @@ struct PopoverView: View {
     var body: some View {
         PopoverContent(snapshot: engine.snapshot,
                        refresh: { Task { await engine.refresh() } },
-                       openSettings: { NotificationCenter.default.post(name: .openSettings, object: nil) })
+                       openSettings: { NotificationCenter.default.post(name: .openSettings, object: nil) },
+                       openWindow: { NotificationCenter.default.post(name: .openMainWindow, object: nil) })
     }
 }
 
@@ -17,6 +18,7 @@ struct PopoverContent: View {
     let snapshot: Snapshot
     let refresh: () -> Void
     let openSettings: () -> Void
+    let openWindow: () -> Void
     @AppStorage("billingMode") private var billingMode: BillingMode = .plan
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
@@ -83,7 +85,7 @@ struct PopoverContent: View {
                 HStack {
                     Text("Latest session").fontWeight(.semibold)
                     Spacer()
-                    Text(Int((session.total * 100).rounded()).asDollars).fontWeight(.semibold).monospacedDigit()
+                    Text(session.total.inCents.asDollars).fontWeight(.semibold).monospacedDigit()
                 }
                 Label { Text(session.check.explanation) } icon: { Image(systemName: session.check.symbol).foregroundStyle(session.check.color) }
                     .font(.system(size: 11.5)).foregroundStyle(.secondary)
@@ -132,8 +134,9 @@ struct PopoverContent: View {
 
     private var footer: some View {
         HStack {
-            Button(action: refresh) { Text("Refresh").foregroundStyle(Color(nsColor: .labelColor)) }.glassButton()
+            Button(action: openWindow) { Text("All sessions").foregroundStyle(Color(nsColor: .labelColor)) }.glassButton()
             Spacer()
+            Button(action: refresh) { Text("Refresh").foregroundStyle(Color(nsColor: .labelColor)) }.glassButton()
             Button(action: openSettings) { Text("Settings").foregroundStyle(Color(nsColor: .labelColor)) }.glassButton()
         }
         .padding(.horizontal, 6).padding(.top, 9).padding(.bottom, 3)
@@ -170,7 +173,7 @@ struct HourBars: View {
             .font(.system(size: 11)).foregroundStyle(.secondary)
         }
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel("Busiest hour: \(Int((largest * 100).rounded()).asDollars). This hour: \(Int(((hours.last ?? 0) * 100).rounded()).asDollars)")
+        .accessibilityLabel("Busiest hour: \(largest.inCents.asDollars). This hour: \((hours.last ?? 0).inCents.asDollars)")
     }
 }
 

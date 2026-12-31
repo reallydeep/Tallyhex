@@ -37,3 +37,11 @@ extension Int {
     /// Cents as dollars.
     var asDollars: String { (Double(self) / 100).formatted(.currency(code: "USD")) }
 }
+
+extension TimeInterval {
+    /// "41m 18s", or "0.4s" for anything short.
+    var asDuration: String {
+        if self < 10 { return formatted(.number.precision(.fractionLength(self < 0.05 ? 0 : 1))) + "s" }
+        return Duration.seconds(self).formatted(.units(allowed: [.days, .hours, .minutes, .seconds], width: .narrow, maximumUnitCount: 2))
+    }
+}

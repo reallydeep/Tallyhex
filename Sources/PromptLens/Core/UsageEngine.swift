@@ -15,6 +15,10 @@ struct Snapshot {
     /// Replies left out of today's total, by model, because the price is unknown.
     var unpriced: [String: Int] = [:]
     var unreadableLines = 0
+    /// Most recent first. Covers the last two days until the main window asks for the week.
+    var sessions: [SessionSummary] = []
+    var ledger = Ledger()
+    var updated: Date?
 
     var contextHealth: ContextHealthStatus {
         guard let context, let window = context.window else { return .unknown }
@@ -26,11 +30,14 @@ struct Snapshot {
 final class UsageEngine: ObservableObject {
 
     @Published private(set) var snapshot = Snapshot()
+    /// True once the whole week has been read.
+    @Published private(set) var hasWeek = false
 
     private var reader: LogReader?
     private var readerPath: String?
     private var lastSuccess: Date?
     private var isRefreshing = false
+    private var wantsWeek = false
     private var refreshTask: Task<Void, Never>?
 
     var contextHealthStatus: ContextHealthStatus { snapshot.contextHealth }
@@ -46,31 +53,48 @@ final class UsageEngine: ObservableObject {
         }
     }
 
+    /// The main window lists a week. The popover alone needs only today, so the older logs are read when the window first opens.
+    func loadWeek() async {
+        wantsWeek = true
+        while isRefreshing { try? await Task.sleep(for: .milliseconds(50)) }
+        await refresh()
+    }
+
     func refresh() async {
         guard !isRefreshing else { return }
         isRefreshing = true
         defer { isRefreshing = false }
+        let week = wantsWeek
 
         let now = Date()
         let midnight = Calendar.current.startOfDay(for: now)
-        let yesterday = Calendar.current.date(byAdding: .day, value: -1, to: midnight)!
+        let since = Calendar.current.date(byAdding: .day, value: week ? -6 : -1, to: midnight)!
         do {
-            let ledger = try await currentReader().refresh(modifiedSince: yesterday)
+            let ledger = try await currentReader().refresh(modifiedSince: since)
             lastSuccess = now
-            var next = Snapshot(state: DisplayState(lastSuccess: now, lastReadFailed: false, hasCalls: !ledger.calls.isEmpty))
-            next.today = ledger.statement(from: midnight, to: .distantFuture)
-            next.hours = ledger.hourly(from: midnight, now: now)
-            if let id = ledger.latestSessionID() {
-                next.session = ledger.cost(session: id)
-                next.context = ledger.context(session: id).map { .init(used: $0.used, window: $0.window) }
-            }
-            let missing = ledger.calls(from: midnight, to: .distantFuture).filter { $0.cost == nil }
-            next.unpriced = Dictionary(grouping: missing, by: \.model).mapValues(\.count)
-            next.unreadableLines = ledger.unreadableLines
-            snapshot = next
+            snapshot = await Self.summarize(ledger, midnight: midnight, since: since, now: now)
+            hasWeek = week
         } catch {
             snapshot.state = DisplayState(lastSuccess: lastSuccess, lastReadFailed: true, hasCalls: snapshot.session != nil)
         }
+    }
+
+    /// Runs off the main thread, so a large week never holds up the interface.
+    private nonisolated static func summarize(_ ledger: Ledger, midnight: Date, since: Date, now: Date) async -> Snapshot {
+        var next = Snapshot(state: DisplayState(lastSuccess: now, lastReadFailed: false, hasCalls: !ledger.calls.isEmpty))
+        next.today = ledger.statement(from: midnight, to: .distantFuture)
+        next.hours = ledger.hourly(from: midnight, now: now)
+        if let id = ledger.latestSessionID() {
+            next.session = ledger.cost(session: id)
+            next.context = ledger.context(session: id).map { .init(used: $0.used, window: $0.window) }
+        }
+        let missing = ledger.calls(from: midnight, to: .distantFuture).filter { $0.cost == nil }
+        next.unpriced = Dictionary(grouping: missing, by: \.model).mapValues(\.count)
+        next.unreadableLines = ledger.unreadableLines
+        next.sessions = ledger.sessions(from: since)
+        next.ledger = ledger
+        next.updated = now
+        return next
     }
 
     private func currentReader() -> LogReader {
@@ -81,6 +105,7 @@ final class UsageEngine: ObservableObject {
         reader = new
         readerPath = path
         lastSuccess = nil
+        hasWeek = false
         snapshot = Snapshot()
         return new
     }

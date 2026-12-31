@@ -20,12 +20,13 @@ struct PromptLensApp: App {
 // MARK: - AppDelegate
 // ─────────────────────────────────────────
 
-final class AppDelegate: NSObject, NSApplicationDelegate {
+final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
 
     private var statusItem: NSStatusItem!
     private var popover: NSPopover!
     private var engine: UsageEngine!
     private var settingsWindow: NSWindow?
+    private var mainWindow: NSWindow?
 
     // ─────────────────────────────────────────────────────────────
     // Lifecycle
@@ -46,6 +47,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             name: .openSettings,
             object: nil
         )
+
+        NotificationCenter.default.addObserver(self, selector: #selector(openMainWindow), name: .openMainWindow, object: nil)
 
         // React to context health changes → update icon tint
         Task { @MainActor in
@@ -132,6 +135,36 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     // ─────────────────────────────────────────────────────────────
+    // Main Window
+    // ─────────────────────────────────────────────────────────────
+
+    @objc private func openMainWindow() {
+        popover.performClose(nil)
+        if mainWindow == nil {
+            let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 1020, height: 720),
+                                  styleMask: [.titled, .closable, .miniaturizable, .resizable, .fullSizeContentView],
+                                  backing: .buffered, defer: false)
+            window.title = "PromptLens"
+            window.contentViewController = NSHostingController(rootView: MainWindowView(engine: engine))
+            window.setContentSize(NSSize(width: 1020, height: 720))
+            window.contentMinSize = NSSize(width: 760, height: 480)
+            window.center()
+            window.setFrameAutosaveName("main")
+            window.isReleasedWhenClosed = false
+            window.delegate = self
+            mainWindow = window
+        }
+        // A real window belongs in the Dock and app switcher. It leaves again when closed.
+        NSApp.setActivationPolicy(.regular)
+        NSApp.activate(ignoringOtherApps: true)
+        mainWindow?.makeKeyAndOrderFront(nil)
+    }
+
+    func windowWillClose(_ notification: Notification) {
+        if notification.object as? NSWindow === mainWindow { NSApp.setActivationPolicy(.accessory) }
+    }
+
+    // ─────────────────────────────────────────────────────────────
     // Popover
     // ─────────────────────────────────────────────────────────────
 
@@ -154,6 +187,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
 extension Notification.Name {
     static let openSettings = Notification.Name("promptlens.openSettings")
+    static let openMainWindow = Notification.Name("promptlens.openMainWindow")
 }
 
 // ─────────────────────────────────────────

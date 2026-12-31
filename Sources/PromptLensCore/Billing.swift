@@ -6,4 +6,10 @@ public enum BillingMode: String, CaseIterable, Sendable {
     case plan, api
 
     public var todayCaption: String { self == .plan ? "Worth today at API prices" : "Spent today" }
+    public var sessionCaption: String { self == .plan ? "Worth at API prices" : "Spent" }
+}
+
+extension Double {
+    /// Dollars as whole cents. Half a cent always rounds up, so the same amount never shows two ways.
+    public var inCents: Int { Int((self * 100 + 1e-7).rounded()) }
 }

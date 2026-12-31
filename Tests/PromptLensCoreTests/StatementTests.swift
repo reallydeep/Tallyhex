@@ -46,7 +46,7 @@ final class StatementTests: XCTestCase {
             let statement = Statement(calls: calls, notItemized: Double(seed) * 0.00137)
             let exact = calls.reduce(Double(seed) * 0.00137) { $0 + $1.cost! }
             XCTAssertEqual(statement.lines.reduce(0) { $0 + $1.cents }, statement.totalCents, "seed \(seed)")
-            XCTAssertEqual(statement.totalCents, Int((exact * 100).rounded()), "seed \(seed)")
+            XCTAssertEqual(statement.totalCents, exact.inCents, "seed \(seed)")
             XCTAssertEqual(statement.top(4).reduce(0) { $0 + $1.cents }, statement.totalCents, "seed \(seed)")
         }
     }
