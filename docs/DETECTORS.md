@@ -2,7 +2,7 @@
 
 **These results come from synthetic data.** The 312 sessions are made up, and the rules and the test cases have the same author. They show how the rules behave in known situations. They do not show how often the same situations come up in real work.
 
-Reproduce this report with `swift run promptlens-eval detectors`.
+Reproduce this report with `swift run tallyhex-eval detectors`.
 
 ## Held-out results
 

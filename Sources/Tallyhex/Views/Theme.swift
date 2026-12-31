@@ -1,4 +1,4 @@
-// Theme.swift — PromptLens
+// Theme.swift — Tallyhex
 // One violet accent on neutral surfaces. Amber and red are only for status.
 import SwiftUI
 

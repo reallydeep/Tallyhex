@@ -1,10 +1,10 @@
-# PromptLens 2.0 plan
+# Tallyhex 2.0 plan
 
 Status: approved 2026-12-31 with design B and the four v2.0 features. Milestones 1 to 4 are built. One Milestone 1 target was missed (see section 7). Mockups: `docs/mockups/index.html`.
 
 ## 1. The idea
 
-**PromptLens is a clear bill for AI coding agents.** It shows what a session cost, what caused the cost, what was avoidable, and whether the total can be trusted.
+**Tallyhex is a clear bill for AI coding agents.** It shows what a session cost, what caused the cost, what was avoidable, and whether the total can be trusted.
 
 Usage meters are crowded, and [Claudoscope](https://github.com/cordwainersmith/Claudoscope) already has a session timeline, replay and an MCP server. A timeline alone will not stand out. The openings I found are:
 
@@ -31,7 +31,7 @@ All four suspected defects are confirmed. Reading the code turned up more:
 |---|---|---|
 | 5 | Context fill is wrong: it adds input and output over the whole session and ignores cache | `UsageEngine.swift`, `buildSessions` |
 | 6 | Sessions can be miscounted: the parser reads `session_id`, but 4,518 of 11,990 rows only have `sessionId`, so each gets a random ID | `LogParser.swift`, `CodingKeys` |
-| 7 | Two engines run at once: the popover creates its own | `PopoverView.swift:7`, `PromptLensApp.swift`, `setupPopover` |
+| 7 | Two engines run at once: the popover creates its own | `PopoverView.swift:7`, `TallyhexApp.swift`, `setupPopover` |
 | 8 | With an API key saved, each refresh sends a real API request, every 30 seconds per engine | `RateLimitPoller.swift`, `fetchClaudeRateLimit` |
 | 9 | Every refresh rereads every log file twice (904 MB here) | `UsageEngine.swift`, `refresh` |
 | 10 | Prices are wrong: Opus 4.6 is listed at $15/$75, now $5/$25. Haiku 4.5 is listed at $0.25/$1.25, now $1/$5 | `Models.swift:36-38`, [pricing](https://platform.claude.com/docs/en/about-claude/pricing) |
@@ -107,9 +107,9 @@ Each finding shows the calls behind it, an estimated cost, and a "Not a problem"
 
 ## 5. Architecture
 
-- **PromptLensCore:** parsing, pricing, allocation and detectors. No interface code, fully testable.
-- **PromptLens:** the SwiftUI app, with one shared engine.
-- **promptlens-eval:** a command-line tool that scores detectors and prints a report.
+- **TallyhexCore:** parsing, pricing, allocation and detectors. No interface code, fully testable.
+- **Tallyhex:** the SwiftUI app, with one shared engine.
+- **tallyhex-eval:** a command-line tool that scores detectors and prints a report.
 
 Logs are read incrementally: remember each file's position, read only new lines, and hold back a partial last line. One reply has one record, keyed by message ID.
 
@@ -213,7 +213,7 @@ Total planned cost: **$0**.
 
 ### Name
 
-PromptLens is taken several times, including a [prompt testing platform](https://www.g2.com/products/promptlens/discuss) and [Chrome](https://chromewebstore.google.com/detail/immaimpdiapollebfajdjgjgkkoeedgm) [extensions](https://chromewebstore.google.com/detail/nddlkabmlfbdcphndjkmbkoapgndkkdf). Keep it as a working name and rename before launch.
+The app was called PromptLens until 2026-12-31. That name is taken several times, including a [prompt testing platform](https://www.g2.com/products/promptlens/discuss) and [Chrome](https://chromewebstore.google.com/detail/immaimpdiapollebfajdjgjgkkoeedgm) [extensions](https://chromewebstore.google.com/detail/nddlkabmlfbdcphndjkmbkoapgndkkdf). It is now Tallyhex. On that date the name was free on GitHub, Homebrew, npm, .com and .app, and a web search found no product using it. This was not a trademark search.
 
 ### 45-second demo
 
@@ -243,4 +243,4 @@ What it answers, screenshot, install, how totals are checked, how cost is alloca
 
 1. Design: B, Statement (recommended), or A, Recorder.
 2. Scope: the four v2.0 features above.
-3. Name: rename before launch (recommended), or keep PromptLens.
+3. Name: renamed to Tallyhex on 2026-12-31.

@@ -1,7 +1,7 @@
-// PopoverView.swift — PromptLens
+// PopoverView.swift — Tallyhex
 // The menu bar popover: what today was worth, where it went, and whether the total checks out.
 import SwiftUI
-import PromptLensCore
+import TallyhexCore
 
 struct PopoverView: View {
     @ObservedObject var engine: UsageEngine
@@ -30,7 +30,7 @@ struct PopoverContent: View {
                 case .loading:
                     skeleton
                 case .failed:
-                    message("Can't read the logs", "Check that the folder exists and PromptLens is allowed to open it.", color: Theme.danger)
+                    message("Can't read the logs", "Check that the folder exists and Tallyhex is allowed to open it.", color: Theme.danger)
                 case .empty:
                     message("Nothing since yesterday", "Use Claude Code and your next session shows up here.", color: .primary)
                 case .ready:

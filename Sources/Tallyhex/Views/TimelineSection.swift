@@ -1,7 +1,7 @@
-// TimelineSection.swift — PromptLens
+// TimelineSection.swift — Tallyhex
 // The session drawn in lanes. Every block is one record in the log, and selecting it shows which.
 import SwiftUI
-import PromptLensCore
+import TallyhexCore
 
 struct TimelineSection: View {
     let timeline: Timeline

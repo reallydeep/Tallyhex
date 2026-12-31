@@ -1,5 +1,5 @@
 import XCTest
-@testable import PromptLensCore
+@testable import TallyhexCore
 
 final class LedgerTests: XCTestCase {
     func testReplyLoggedOnThreeRowsCountsOnce() {

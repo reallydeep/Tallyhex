@@ -1,7 +1,7 @@
-// MainWindowView.swift — PromptLens
+// MainWindowView.swift — Tallyhex
 // A week of sessions. Each one opens as a statement: the amount, what caused it, and the timeline as evidence.
 import SwiftUI
-import PromptLensCore
+import TallyhexCore
 
 struct MainWindowView: View {
     @ObservedObject var engine: UsageEngine
@@ -27,7 +27,7 @@ struct MainWindowView: View {
             ContentUnavailableView {
                 Text("Can't read the logs")
             } description: {
-                Text("Check that the folder exists and PromptLens is allowed to open it.")
+                Text("Check that the folder exists and Tallyhex is allowed to open it.")
             } actions: {
                 Button("Choose log folder") { NotificationCenter.default.post(name: .openSettings, object: nil) }
             }

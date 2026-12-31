@@ -1,6 +1,6 @@
 // DetectorReport.swift: the published accuracy report. It is generated, so the numbers cannot drift from the code.
 import Foundation
-import PromptLensCore
+import TallyhexCore
 
 public enum DetectorReport {
     public static func markdown() -> String {
@@ -10,7 +10,7 @@ public enum DetectorReport {
 
         **These results come from synthetic data.** The \(tuning.cases + heldOut.cases) sessions are made up, and the rules and the test cases have the same author. They show how the rules behave in known situations. They do not show how often the same situations come up in real work.
 
-        Reproduce this report with `swift run promptlens-eval detectors`.
+        Reproduce this report with `swift run tallyhex-eval detectors`.
 
         ## Held-out results
 

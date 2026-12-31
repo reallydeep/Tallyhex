@@ -1,5 +1,5 @@
 import Foundation
-@testable import PromptLensCore
+@testable import TallyhexCore
 
 /// Builds synthetic log lines in the shape Claude Code writes. No real session data.
 enum Log {

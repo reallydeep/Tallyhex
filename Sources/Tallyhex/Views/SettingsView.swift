@@ -1,7 +1,7 @@
-// SettingsView.swift — PromptLens
+// SettingsView.swift — Tallyhex
 // Preferences window. Opened from the gear in the popover.
 import SwiftUI
-import PromptLensCore
+import TallyhexCore
 
 struct SettingsView: View {
 

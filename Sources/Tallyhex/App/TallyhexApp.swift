@@ -1,11 +1,11 @@
-// PromptLensApp.swift — PromptLens
+// TallyhexApp.swift — Tallyhex
 // Entry point. Menu bar only — no Dock icon.
 import SwiftUI
 import AppKit
-import PromptLensCore
+import TallyhexCore
 
 @main
-struct PromptLensApp: App {
+struct TallyhexApp: App {
     @NSApplicationDelegateAdaptor(AppDelegate.self) var appDelegate
 
     var body: some Scene {
@@ -90,7 +90,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     private func makeMenuBarImage(status: ContextHealthStatus) -> NSImage? {
         let config = NSImage.SymbolConfiguration(pointSize: 14, weight: .medium)
         let name   = "hexagon.fill"
-        guard var image = NSImage(systemSymbolName: name, accessibilityDescription: "PromptLens")?
+        guard var image = NSImage(systemSymbolName: name, accessibilityDescription: "Tallyhex")?
             .withSymbolConfiguration(config) else { return nil }
 
         // Color only when context needs attention. Otherwise match the other menu bar icons.
@@ -124,7 +124,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
                 backing:     .buffered,
                 defer:       false
             )
-            window.title = "PromptLens Settings"
+            window.title = "Tallyhex Settings"
             window.contentViewController = NSHostingController(rootView: SettingsView())
             window.center()
             window.isReleasedWhenClosed = false
@@ -144,7 +144,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
             let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 1020, height: 720),
                                   styleMask: [.titled, .closable, .miniaturizable, .resizable, .fullSizeContentView],
                                   backing: .buffered, defer: false)
-            window.title = "PromptLens"
+            window.title = "Tallyhex"
             window.contentViewController = NSHostingController(rootView: MainWindowView(engine: engine))
             window.setContentSize(NSSize(width: 1020, height: 720))
             window.contentMinSize = NSSize(width: 760, height: 480)
@@ -186,8 +186,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
 // ─────────────────────────────────────────
 
 extension Notification.Name {
-    static let openSettings = Notification.Name("promptlens.openSettings")
-    static let openMainWindow = Notification.Name("promptlens.openMainWindow")
+    static let openSettings = Notification.Name("tallyhex.openSettings")
+    static let openMainWindow = Notification.Name("tallyhex.openMainWindow")
 }
 
 // ─────────────────────────────────────────

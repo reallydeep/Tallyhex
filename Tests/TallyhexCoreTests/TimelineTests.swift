@@ -1,5 +1,5 @@
 import XCTest
-@testable import PromptLensCore
+@testable import TallyhexCore
 
 /// One million Opus 5.6 output tokens cost $20, so 50,000 cost $1.
 final class TimelineTests: XCTestCase {

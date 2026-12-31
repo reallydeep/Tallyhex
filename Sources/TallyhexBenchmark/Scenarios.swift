@@ -1,6 +1,6 @@
 // Scenarios.swift: the situations in the benchmark. "waste" and "near miss" are decided here, by what happened, not by any rule.
 import Foundation
-import PromptLensCore
+import TallyhexCore
 
 extension Scenario {
     public static let all = tuning + heldOut

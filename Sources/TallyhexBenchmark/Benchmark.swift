@@ -1,7 +1,7 @@
 // Benchmark.swift: made-up sessions with known answers, used to score the detectors.
 // Tuning cases may be used to improve a rule. Held-out cases use different situations and are only for the final score.
 import Foundation
-import PromptLensCore
+import TallyhexCore
 
 public struct Scenario: Sendable {
     public enum Split: String, Sendable { case tuning, heldOut }

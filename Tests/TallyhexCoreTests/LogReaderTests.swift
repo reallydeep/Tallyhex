@@ -1,12 +1,12 @@
 import XCTest
-@testable import PromptLensCore
+@testable import TallyhexCore
 
 final class LogReaderTests: XCTestCase {
     private var root: URL!
     private var file: URL { root.appendingPathComponent("project/session.jsonl") }
 
     override func setUpWithError() throws {
-        root = FileManager.default.temporaryDirectory.appendingPathComponent("promptlens-\(UUID().uuidString)")
+        root = FileManager.default.temporaryDirectory.appendingPathComponent("tallyhex-\(UUID().uuidString)")
         try FileManager.default.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
     }
     override func tearDownWithError() throws { try FileManager.default.removeItem(at: root) }

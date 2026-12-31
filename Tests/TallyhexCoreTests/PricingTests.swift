@@ -1,5 +1,5 @@
 import XCTest
-@testable import PromptLensCore
+@testable import TallyhexCore
 
 final class PricingTests: XCTestCase {
     private let million = 1_000_000

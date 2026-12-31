@@ -1,7 +1,7 @@
-// UsageEngine.swift — PromptLens
+// UsageEngine.swift — Tallyhex
 // Reads the logs on a timer and publishes one snapshot for the whole interface.
 import Foundation
-import PromptLensCore
+import TallyhexCore
 
 struct Snapshot {
     struct Context: Equatable { let used: Int; let window: Int? }

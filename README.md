@@ -1,4 +1,4 @@
-<img src="assets/banner.svg" alt="PromptLens" width="100%"/>
+<img src="assets/banner.svg" alt="Tallyhex" width="100%"/>
 
 A macOS menu bar app that shows what your [Claude Code](https://claude.ai/code) usage is worth at API prices, and checks that number against Claude Code's own total.
 
@@ -17,24 +17,24 @@ On a subscription, dollar amounts are not a bill. If you pay per token, change t
 
 ## Privacy
 
-PromptLens only reads `~/.claude/projects`. It makes no network requests, needs no API key, and stores nothing from your conversations. Prompts and tool results are read only for when they arrived, whether a tool failed, and whether two results are the same. Commands and results are compared by hashes that change every launch and are never saved. Findings you mark as "Not a problem" are saved by ID only. Session titles and folder names appear in the window and are not saved.
+Tallyhex only reads `~/.claude/projects`. It makes no network requests, needs no API key, and stores nothing from your conversations. Prompts and tool results are read only for when they arrived, whether a tool failed, and whether two results are the same. Commands and results are compared by hashes that change every launch and are never saved. Findings you mark as "Not a problem" are saved by ID only. Session titles and folder names appear in the window and are not saved.
 
 ## Run it
 
 Needs macOS 14 or later and Xcode.
 
 ```bash
-swift run PromptLens
+swift run Tallyhex
 ```
 
 ## Check the numbers
 
 ```bash
 swift test
-swift run -c release promptlens-eval
+swift run -c release tallyhex-eval
 ```
 
-`promptlens-eval` compares calculated costs with the totals in your own logs. It prints numbers only.
+`tallyhex-eval` compares calculated costs with the totals in your own logs. It prints numbers only.
 
 ## Limits
 

@@ -1,4 +1,4 @@
-// HexGauge.swift — PromptLens
+// HexGauge.swift — Tallyhex
 // The logo hexagon, filled clockwise from the top by how full the context window is.
 import SwiftUI
 

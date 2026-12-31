@@ -2,17 +2,17 @@
 import PackageDescription
 
 let package = Package(
-    name: "PromptLens",
+    name: "Tallyhex",
     platforms: [.macOS(.v14)],
     products: [
-        .executable(name: "PromptLens", targets: ["PromptLens"]),
-        .executable(name: "promptlens-eval", targets: ["promptlens-eval"])
+        .executable(name: "Tallyhex", targets: ["Tallyhex"]),
+        .executable(name: "tallyhex-eval", targets: ["tallyhex-eval"])
     ],
     targets: [
-        .target(name: "PromptLensCore"),
-        .target(name: "PromptLensBenchmark", dependencies: ["PromptLensCore"]),
-        .executableTarget(name: "PromptLens", dependencies: ["PromptLensCore"]),
-        .executableTarget(name: "promptlens-eval", dependencies: ["PromptLensCore", "PromptLensBenchmark"]),
-        .testTarget(name: "PromptLensCoreTests", dependencies: ["PromptLensCore", "PromptLensBenchmark"])
+        .target(name: "TallyhexCore"),
+        .target(name: "TallyhexBenchmark", dependencies: ["TallyhexCore"]),
+        .executableTarget(name: "Tallyhex", dependencies: ["TallyhexCore"]),
+        .executableTarget(name: "tallyhex-eval", dependencies: ["TallyhexCore", "TallyhexBenchmark"]),
+        .testTarget(name: "TallyhexCoreTests", dependencies: ["TallyhexCore", "TallyhexBenchmark"])
     ]
 )

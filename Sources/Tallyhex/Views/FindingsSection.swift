@@ -1,7 +1,7 @@
-// FindingsSection.swift — PromptLens
+// FindingsSection.swift — Tallyhex
 // Possible waste, in plain words, each with a way to see the evidence and a way to say it was fine.
 import SwiftUI
-import PromptLensCore
+import TallyhexCore
 
 struct FindingsSection: View {
     let findings: [Finding]

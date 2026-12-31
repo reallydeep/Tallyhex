@@ -1,6 +1,6 @@
 import XCTest
-import PromptLensBenchmark
-import PromptLensCore
+import TallyhexBenchmark
+import TallyhexCore
 
 final class BenchmarkTests: XCTestCase {
     func testEveryShippedDetectorIsPreciseEnoughOnHeldOutCases() {
@@ -16,6 +16,6 @@ final class BenchmarkTests: XCTestCase {
 
     func testThePublishedReportMatchesTheCode() throws {
         let file = URL(fileURLWithPath: #filePath).deletingLastPathComponent().appendingPathComponent("../../docs/DETECTORS.md")
-        XCTAssertEqual(try String(contentsOf: file, encoding: .utf8), DetectorReport.markdown(), "Run: swift run promptlens-eval detectors --write")
+        XCTAssertEqual(try String(contentsOf: file, encoding: .utf8), DetectorReport.markdown(), "Run: swift run tallyhex-eval detectors --write")
     }
 }

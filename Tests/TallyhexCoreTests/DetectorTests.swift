@@ -1,5 +1,5 @@
 import XCTest
-@testable import PromptLensCore
+@testable import TallyhexCore
 
 /// 50,000 Opus 5.6 output tokens cost $1.
 final class DetectorTests: XCTestCase {

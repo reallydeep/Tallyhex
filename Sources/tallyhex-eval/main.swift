@@ -1,9 +1,9 @@
-// promptlens-eval: scores the detectors, and checks calculated costs against the totals Claude Code records. Prints numbers only.
+// tallyhex-eval: scores the detectors, and checks calculated costs against the totals Claude Code records. Prints numbers only.
 import Foundation
-import PromptLensBenchmark
-import PromptLensCore
+import TallyhexBenchmark
+import TallyhexCore
 
-// "promptlens-eval detectors" scores the detectors. Add "--write" to update docs/DETECTORS.md.
+// "tallyhex-eval detectors" scores the detectors. Add "--write" to update docs/DETECTORS.md.
 if CommandLine.arguments.dropFirst().first == "detectors" {
     let report = DetectorReport.markdown()
     print(report, terminator: "")
