@@ -1,8 +1,21 @@
-<img src="assets/banner.svg" alt="Tallyhex" width="100%"/>
+# Tallyhex
+
+<picture><source media="(prefers-color-scheme: light)" srcset="site/img/window-light.png"><img src="site/img/window-dark.png" alt="A Tallyhex session, with four failed commands outlined on the timeline. Made-up data."></picture>
 
 A macOS menu bar app that shows what your [Claude Code](https://claude.ai/code) usage is worth at API prices, and checks that number against Claude Code's own total.
 
-Version 2 is in progress. See [the plan](docs/PLAN.md).
+## Install
+
+1. Download the disk image from [Releases](https://github.com/reallydeep/Tallyhex/releases/latest), open it, and drag Tallyhex to Applications.
+2. Open Tallyhex. macOS says it could not verify the app, because it is not signed with a paid Apple account. Choose **Done**.
+3. In System Settings, open **Privacy & Security**, scroll down, and choose **Open Anyway**.
+4. Look for the hexagon in the menu bar.
+
+Or build it with Homebrew, which needs up-to-date Apple Command Line Tools:
+
+```bash
+brew install reallydeep/tap/tallyhex
+```
 
 ## What it shows
 
@@ -19,7 +32,7 @@ On a subscription, dollar amounts are not a bill. If you pay per token, change t
 
 Tallyhex only reads `~/.claude/projects`. It makes no network requests, needs no API key, and stores nothing from your conversations. Prompts and tool results are read only for when they arrived, whether a tool failed, and whether two results are the same. Commands and results are compared by hashes that change every launch and are never saved. Findings you mark as "Not a problem" are saved by ID only. Session titles and folder names appear in the window and are not saved.
 
-## Run it
+## Run it from source
 
 Needs macOS 14 or later and Xcode.
 
@@ -41,3 +54,15 @@ swift run -c release tallyhex-eval
 - Cost by cause is a rule, not a measurement: a reply's value is split evenly between the tools it asked for.
 - Prices are built in and were last checked on 2026-12-31. A model with no known price is left out of the total and named.
 - Claude Code does not itemize some calls, such as context compaction. They appear in a session's total once Claude Code records it. Today's total includes them only for sessions that started today.
+
+## How it is built
+
+- `TallyhexCore` parses the logs, prices each reply, splits the value and finds waste. It has no interface code.
+- `Tallyhex` is the SwiftUI app.
+- `TallyhexBenchmark` holds the synthetic cases behind [the detector report](docs/DETECTORS.md).
+
+The reasoning is in [the plan](docs/PLAN.md). `scripts/build-dmg.sh` makes the download.
+
+## License
+
+[MIT](LICENSE). Tallyhex is an independent project and is not affiliated with Anthropic.

@@ -50,12 +50,26 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
 
         NotificationCenter.default.addObserver(self, selector: #selector(openMainWindow), name: .openMainWindow, object: nil)
 
+        // The app has no window at first, so the first launch shows where it lives.
+        if !UserDefaults.standard.bool(forKey: "hasLaunched") {
+            UserDefaults.standard.set(true, forKey: "hasLaunched")
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) {
+                if let button = self.statusItem.button, !self.popover.isShown { self.showPopover(relativeTo: button) }
+            }
+        }
+
         // React to context health changes → update icon tint
         Task { @MainActor in
             for await _ in engine.$snapshot.values {
                 self.updateMenuBarIcon()
             }
         }
+    }
+
+    /// Opening the app again from Finder or Spotlight shows the window.
+    func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows: Bool) -> Bool {
+        openMainWindow()
+        return false
     }
 
     // ─────────────────────────────────────────────────────────────
@@ -119,7 +133,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         popover.performClose(nil)
         if settingsWindow == nil {
             let window = NSWindow(
-                contentRect: NSRect(x: 0, y: 0, width: 420, height: 280),
+                contentRect: NSRect(x: 0, y: 0, width: 420, height: 360),
                 styleMask:   [.titled, .closable],
                 backing:     .buffered,
                 defer:       false

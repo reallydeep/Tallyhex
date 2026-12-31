@@ -1,0 +1,142 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tallyhex: a clear bill for Claude Code</title>
+<meta name="description" content="A free Mac menu bar app that shows what your Claude Code usage is worth at API prices, where it went, and whether the total checks out.">
+<meta property="og:title" content="Tallyhex: a clear bill for Claude Code">
+<meta property="og:description" content="See what your usage is worth, where it went, and whether the total checks out. Free, open source, and fully offline.">
+<meta name="color-scheme" content="dark light">
+<link rel="icon" href="img/icon.png">
+<style>
+:root{--bg:#161618;--raised:#1d1d20;--text:#f1f0f4;--soft:#a5a3ad;--line:rgba(255,255,255,.11);--accent:#a99bd0;--on:#1a1722;--good:#82b592}
+@media (prefers-color-scheme:light){:root{--bg:#fafafb;--raised:#fff;--text:#1e1d22;--soft:#605e69;--line:rgba(20,18,30,.13);--accent:#66569b;--on:#fff;--good:#2f7547}}
+*{box-sizing:border-box;margin:0}
+html{scroll-behavior:smooth;-webkit-text-size-adjust:100%}
+body{background:var(--bg);color:var(--text);font:17px/1.55 -apple-system,BlinkMacSystemFont,"SF Pro Text","Helvetica Neue",sans-serif;-webkit-font-smoothing:antialiased}
+.wrap{max-width:1160px;margin:0 auto;padding:0 28px}
+a{color:var(--accent);text-underline-offset:3px}
+a:focus-visible,summary:focus-visible{outline:2px solid var(--accent);outline-offset:4px;border-radius:8px}
+header{display:flex;align-items:center;gap:12px;padding:26px 0;font-weight:600}
+header img{width:36px;height:36px}
+header nav{margin-left:auto;display:flex;gap:26px;font-weight:400;font-size:15px}
+header nav a{color:var(--soft);text-decoration:none}header nav a:hover{color:var(--text)}
+h1{font-size:clamp(38px,5.4vw,62px);line-height:1.04;letter-spacing:-.032em;font-weight:650;text-wrap:balance}
+h2{font-size:clamp(27px,3.2vw,38px);line-height:1.12;letter-spacing:-.022em;font-weight:650;text-wrap:balance}
+p{color:var(--soft);max-width:62ch;text-wrap:pretty}
+.hero{display:grid;grid-template-columns:1.25fr 1fr;gap:56px;align-items:center;padding:52px 0 104px}
+.hero p{font-size:20px;margin:24px 0 32px;max-width:44ch}
+.hero picture img{width:100%;max-width:372px;height:auto;display:block;margin-left:auto}
+.button{display:inline-block;background:var(--accent);color:var(--on);font-weight:600;text-decoration:none;padding:13px 24px;border-radius:999px;box-shadow:inset 0 1px 0 rgba(255,255,255,.28);transition:transform .15s,filter .15s}
+.button:hover{filter:brightness(1.07)}.button:active{transform:scale(.98)}
+.note,.hero .note{font-size:14px;margin:14px 0 0}
+section{padding:88px 0;border-top:1px solid var(--line)}
+.window{width:100%;height:auto;display:block;margin-top:44px;border-radius:18px;box-shadow:0 0 0 1px var(--line),0 30px 60px -30px rgba(10,8,20,.5)}
+.split{display:grid;grid-template-columns:1fr 1.25fr;gap:64px;align-items:start}
+.split h2+p{margin-top:18px}.split p+p{margin-top:14px}
+table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
+caption{text-align:left;color:var(--soft);font-size:14px;padding-bottom:12px}
+th,td{padding:15px 0;border-bottom:1px solid var(--line);text-align:right;font-weight:400}
+th:first-child,td:first-child{text-align:left}thead th{color:var(--soft);font-size:14px;padding-top:0}
+tbody td:last-child{font-weight:600}
+ul{list-style:none;padding:0}li{padding:15px 0;border-bottom:1px solid var(--line)}
+li:first-child{padding-top:0}li b{display:block;font-weight:600}li span{color:var(--soft)}
+.steps{counter-reset:s;padding:0}.steps li{counter-increment:s;padding-left:38px;position:relative}
+.steps li::before{content:counter(s);position:absolute;left:0;color:var(--accent);font-weight:600;font-variant-numeric:tabular-nums}
+code,pre{font:14px/1.6 ui-monospace,"SF Mono",Menlo,monospace}
+pre{background:var(--raised);border:1px solid var(--line);border-radius:14px;padding:16px 18px;overflow-x:auto;margin-top:16px}
+.sum{overflow-wrap:anywhere;font-size:13px;color:var(--soft)}
+h3{font-size:17px;font-weight:600;margin:34px 0 0}
+footer{border-top:1px solid var(--line);padding:34px 0 60px;font-size:14px;color:var(--soft)}
+@media (max-width:820px){.hero,.split{grid-template-columns:1fr;gap:40px}.hero{padding:24px 0 72px}.hero picture img{margin:0 auto}section{padding:64px 0}header nav a:first-child{display:none}.wrap{padding:0 20px}.window{border-radius:10px}}
+@media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}.button{transition:none}}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header><img src="img/icon.png" alt="">Tallyhex<nav><a href="#check">Accuracy</a><a href="#install">Install</a><a href="https://github.com/reallydeep/Tallyhex">GitHub</a></nav></header>
+<main>
+<div class="hero">
+  <div>
+    <h1>A clear bill for Claude Code</h1>
+    <p>Tallyhex sits in your Mac's menu bar. It shows what your usage is worth at API prices, where it went, and whether the total checks out.</p>
+    <a class="button" href="https://github.com/reallydeep/Tallyhex/releases/latest">Download for Mac</a>
+    <p class="note">Free and open source. macOS 14 or later, Apple silicon and Intel.</p>
+  </div>
+  <picture><img src="img/popover.png" width="744" height="1118" alt="The Tallyhex popover: today's value, a bar for each hour, and the value split by cause."></picture>
+</div>
+
+<section>
+  <h2>Find out why a session cost so much</h2>
+  <p style="margin-top:18px">Open any session as a statement. When something looks wasteful, such as the same command failing four times, Tallyhex marks the exact attempts on the timeline.</p>
+  <picture><source srcset="img/window-light.png" media="(prefers-color-scheme:light)"><img class="window" src="img/window-dark.png" width="2040" height="1440" loading="lazy" alt="A session in Tallyhex. Four failed commands are outlined on the timeline."></picture>
+  <p class="note">Screenshots use made-up sessions.</p>
+</section>
+
+<section id="check" class="split">
+  <div>
+    <h2>It checks its own math</h2>
+    <p>Claude Code keeps its own running total for each session. Tallyhex adds up every reply separately, compares the two, and shows you any gap.</p>
+    <p>Gaps usually come from calls Claude Code counts but does not list, such as summarizing a long chat.</p>
+  </div>
+  <table>
+    <caption>102 real sessions from the author's Mac, December 2026</caption>
+    <tbody>
+      <tr><td>Within 1% of Claude Code's total</td><td>65</td></tr>
+      <tr><td>Within 5%</td><td>89</td></tr>
+      <tr><td>Calculated too high</td><td>0</td></tr>
+    </tbody>
+  </table>
+</section>
+
+<section class="split">
+  <div>
+    <h2>Few false alarms, and honest about misses</h2>
+    <p>Three detectors look for waste. They are tuned to stay quiet unless the evidence is strong, so they miss some.</p>
+    <p>These scores come from 208 made-up cases, written by the same person as the rules. Real sessions may differ. <a href="https://github.com/reallydeep/Tallyhex/blob/main/docs/DETECTORS.md">Read the full report</a>.</p>
+  </div>
+  <table>
+    <thead><tr><th scope="col">Detector</th><th scope="col">False alarms</th><th scope="col">Waste caught</th></tr></thead>
+    <tbody>
+      <tr><td>Same command failing again</td><td>0</td><td>50%</td></tr>
+      <tr><td>Same file read again</td><td>0</td><td>75%</td></tr>
+      <tr><td>Cache expired during a break</td><td>0</td><td>81%</td></tr>
+    </tbody>
+  </table>
+</section>
+
+<section class="split">
+  <h2>Nothing leaves your Mac</h2>
+  <ul>
+    <li><b>No network requests</b><span>The app never goes online. Links open in your browser.</span></li>
+    <li><b>No account or API key</b><span>It reads the logs Claude Code already keeps in your home folder.</span></li>
+    <li><b>No copies of your conversations</b><span>It saves your settings and the IDs of findings you hide, and nothing else.</span></li>
+  </ul>
+</section>
+
+<section id="install" class="split">
+  <div>
+    <h2>Install</h2>
+    <p>Tallyhex is not signed with a paid Apple developer account, so macOS asks you to approve it the first time. The code is public if you want to check it or build it yourself.</p>
+  </div>
+  <div>
+    <ol class="steps" style="list-style:none">
+      <li><b>Download and drag</b><span>Get the disk image from <a href="https://github.com/reallydeep/Tallyhex/releases/latest">GitHub</a>, open it, and drag Tallyhex to Applications.</span></li>
+      <li><b>Open it once</b><span>macOS says it could not verify the app. Choose Done.</span></li>
+      <li><b>Approve it</b><span>In System Settings, open Privacy &amp; Security, scroll down, and choose Open Anyway.</span></li>
+      <li><b>Look for the hexagon</b><span>Tallyhex opens from the menu bar, at the top right of your screen.</span></li>
+    </ol>
+    <h3>Or build it with Homebrew</h3>
+    <pre><code>brew install reallydeep/tap/tallyhex</code></pre>
+    <p class="note">Needs up-to-date Apple Command Line Tools.</p>
+    <h3>Check the download</h3>
+    <p class="note">Version <span id="version">2.0.0</span>, SHA-256:</p>
+    <p class="sum"><code id="checksum">e9efa25c689afb7aaf4cd39557e6968f9acd6fd16dc7f399b3a1cb1bdcd88f45</code></p>
+  </div>
+</section>
+</main>
+<footer>MIT License. Tallyhex is an independent project and is not affiliated with Anthropic.</footer>
+</div>
+</body>
+</html>

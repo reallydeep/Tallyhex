@@ -196,9 +196,9 @@ Total planned cost: **$0**.
 
 | Piece | Free choice | Catch |
 |---|---|---|
-| Main install | Homebrew formula in our own tap, built from source | People must [trust a non-official tap](https://docs.brew.sh/How-to-Create-and-Maintain-a-Tap) and need Apple's build tools |
-| Simple download | Ad-hoc signed DMG on GitHub Releases, with a checksum | First launch needs System Settings, Privacy & Security, [Open Anyway](https://support.apple.com/guide/mac-help/open-a-mac-app-from-an-unknown-developer-mh40616/mac) |
-| Website | One page on a free Cloudflare subdomain | No custom domain |
+| Second install | Homebrew formula in our own tap, built from source | People must [trust a non-official tap](https://docs.brew.sh/How-to-Create-and-Maintain-a-Tap) and need up-to-date Apple Command Line Tools, or Homebrew refuses to build |
+| Main install | Ad-hoc signed DMG on GitHub Releases, with a checksum | First launch needs System Settings, Privacy & Security, [Open Anyway](https://support.apple.com/guide/mac-help/open-a-mac-app-from-an-unknown-developer-mh40616/mac) |
+| Website | One page on a free Vercel subdomain | No custom domain |
 | Updates | `brew upgrade`, plus a "Check for updates" link to the release page | Not automatic |
 | License | MIT | Others may reuse the code |
 
@@ -237,7 +237,7 @@ What it answers, screenshot, install, how totals are checked, how cost is alloca
 | Recorded cost is not a clean reference | Explain mismatches first, and show "not checked" when no fair comparison exists |
 | Claudoscope adds the same features | Compete on published accuracy and clarity |
 | Synthetic tests flatter the detectors | Hold out cases, include near misses, state the limit |
-| The first-launch warning scares people off | Lead with Homebrew and explain the warning plainly |
+| The first-launch warning scares people off | Explain the warning plainly, step by step, and offer a Homebrew build |
 
 ## 10. Decisions needed
 

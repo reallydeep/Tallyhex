@@ -37,3 +37,6 @@ Icon?
 .idea/
 *.swp
 *.swo
+
+# Release builds
+dist/

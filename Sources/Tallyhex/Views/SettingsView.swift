@@ -28,9 +28,19 @@ struct SettingsView: View {
                 }
                 Stepper("Refresh every \(refreshInterval) s", value: $refreshInterval, in: 10...300, step: 10)
             }
+
+            Section {
+                LabeledContent("Version", value: Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "Development build")
+                HStack {
+                    // Opens the browser. The app itself never goes online.
+                    Link("See the latest version", destination: URL(string: "https://github.com/reallydeep/Tallyhex/releases/latest")!)
+                    Spacer()
+                    Button("Quit Tallyhex") { NSApp.terminate(nil) }
+                }
+            }
         }
         .formStyle(.grouped)
-        .frame(width: 420, height: 280)
+        .frame(width: 420, height: 360)
     }
 
     private func browseForDirectory() {
