@@ -5,10 +5,13 @@ import Foundation
 enum Log {
     static func reply(_ id: String, model: String = "claude-opus-5-6", session: String? = "s1", legacySession: String? = nil,
                       at time: String = "2027-01-04T10:00:00.000Z", input: Int = 0, output: Int = 0, cacheRead: Int = 0,
-                      write5m: Int = 0, write1h: Int = 0, sidechain: Bool = false, speed: String = "standard") -> String {
+                      write5m: Int = 0, write1h: Int = 0, sidechain: Bool = false, speed: String = "standard",
+                      tools: [String] = [], agent: String? = nil) -> String {
         var row: [String: Any] = [
             "type": "assistant", "timestamp": time, "isSidechain": sidechain,
-            "message": ["id": id, "role": "assistant", "model": model, "usage": [
+            "message": ["id": id, "role": "assistant", "model": model,
+                        // A tool written as "Read#2" gets the use ID "2", so a test can repeat or vary it.
+                        "content": tools.map { ["type": "tool_use", "id": "\(id)-\($0)", "name": $0.components(separatedBy: "#")[0]] }, "usage": [
                 "input_tokens": input, "output_tokens": output, "cache_read_input_tokens": cacheRead,
                 "cache_creation_input_tokens": write5m + write1h, "speed": speed,
                 "cache_creation": ["ephemeral_5m_input_tokens": write5m, "ephemeral_1h_input_tokens": write1h]
@@ -16,6 +19,7 @@ enum Log {
         ]
         row["sessionId"] = session
         row["session_id"] = legacySession
+        row["attributionAgent"] = agent
         return json(row)
     }
 

@@ -1,271 +1,226 @@
 // PopoverView.swift — PromptLens
-// The main menu bar popover. Fully native SwiftUI.
+// The menu bar popover: what today was worth, where it went, and whether the total checks out.
 import SwiftUI
 import PromptLensCore
 
 struct PopoverView: View {
-
     @ObservedObject var engine: UsageEngine
+
+    var body: some View {
+        PopoverContent(snapshot: engine.snapshot,
+                       refresh: { Task { await engine.refresh() } },
+                       openSettings: { NotificationCenter.default.post(name: .openSettings, object: nil) })
+    }
+}
+
+struct PopoverContent: View {
+    let snapshot: Snapshot
+    let refresh: () -> Void
+    let openSettings: () -> Void
     @AppStorage("billingMode") private var billingMode: BillingMode = .plan
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         VStack(spacing: 0) {
-            header
-            Divider().opacity(0.2)
-            VStack(spacing: 10) {
-                if let error = engine.logError { notice(error, color: .red) }
-                valueCard
-                contextHealthCard
-                tokenUsageCard
-                if engine.unreadableLines > 0 {
-                    notice("\(engine.unreadableLines) log lines could not be read. Claude Code may have changed its format.", color: .orange)
+            VStack(alignment: .leading, spacing: 0) {
+                switch snapshot.state {
+                case .loading:
+                    skeleton
+                case .failed:
+                    message("Can't read the logs", "Check that the folder exists and PromptLens is allowed to open it.", color: Theme.danger)
+                case .empty:
+                    message("Nothing since yesterday", "Use Claude Code and your next session shows up here.", color: .primary)
+                case .ready:
+                    statement(stale: nil)
+                case .stale(let since):
+                    statement(stale: since)
                 }
             }
-            .padding(14)
-        }
-        .frame(width: 340)
-        .background(.ultraThinMaterial)
-    }
-
-    var header: some View {
-        HStack(spacing: 8) {
-            Image(systemName: "hexagon.fill")
-                .font(.system(size: 14))
-                .foregroundStyle(.purple)
-            Text("PromptLens")
-                .font(.system(size: 14, weight: .semibold, design: .rounded))
-            Spacer()
-            if let ts = engine.lastRefreshed {
-                Text(ts, style: .relative)
-                    .font(.system(size: 11))
-                    .foregroundStyle(.secondary)
-            }
-            refreshButton
-            settingsButton
-        }
-        .padding(.horizontal, 16)
-        .padding(.vertical, 12)
-    }
-
-    var refreshButton: some View {
-        Button { Task { await engine.refresh() } } label: {
-            Image(systemName: "arrow.clockwise")
-                .font(.system(size: 12))
-                .rotationEffect(.degrees(engine.isLoading ? 360 : 0))
-                .animation(engine.isLoading
-                           ? .linear(duration: 0.8).repeatForever(autoreverses: false)
-                           : .default, value: engine.isLoading)
-        }
-        .buttonStyle(.plain)
-        .padding(6)
-    }
-
-    var settingsButton: some View {
-        Button { openSettings() } label: {
-            Image(systemName: "gearshape")
-                .font(.system(size: 12))
-        }
-        .buttonStyle(.plain)
-        .padding(6)
-    }
-
-    // MARK: - Value
-
-    var valueCard: some View {
-        PLCard {
-            VStack(alignment: .leading, spacing: 6) {
-                SectionLabel("Today")
-                Text(billingMode.headline(engine.today.cost))
-                    .font(.system(size: 18, weight: .semibold).monospacedDigit())
-                Text("\(engine.today.sessions) sessions. Yesterday: \(engine.yesterday.cost, format: .currency(code: "USD"))")
-                    .font(.system(size: 11).monospacedDigit())
-                    .foregroundStyle(.secondary)
-                if !engine.today.unpriced.isEmpty {
-                    let calls = engine.today.unpriced.values.reduce(0, +)
-                    Text("Price missing for \(engine.today.unpriced.keys.sorted().joined(separator: ", ")). \(calls) calls are left out of this total.")
-                        .font(.system(size: 11))
-                        .foregroundStyle(.orange)
-                }
-                if let session = engine.latestSession {
-                    Divider().opacity(0.3)
-                    HStack {
-                        Text("Current session")
-                        Spacer()
-                        Text(session.total, format: .currency(code: "USD")).fontWeight(.medium)
-                    }
-                    .font(.system(size: 12).monospacedDigit())
-                    Text(session.check.explanation)
-                        .font(.system(size: 11).monospacedDigit())
-                        .foregroundStyle(session.check == .disagrees ? AnyShapeStyle(.orange) : AnyShapeStyle(.secondary))
-                }
-            }
-            .fixedSize(horizontal: false, vertical: true)
             .frame(maxWidth: .infinity, alignment: .leading)
+            .background(Theme.surface, in: RoundedRectangle(cornerRadius: Theme.innerRadius, style: .continuous))
+            .accessibilityElement(children: .contain) // one group, read by priority: total, hours, causes, context, session
+            footer
         }
+        .padding(Theme.gap)
+        .frame(width: 346)
+        .fixedSize(horizontal: false, vertical: true)
     }
 
-    // MARK: - Context
+    // MARK: - Statement
 
-    var contextHealthCard: some View {
-        PLCard {
-            HStack(spacing: 14) {
-                if let context = engine.context, let window = context.window {
-                    ContextRingView(percentage: min(100, Double(context.used) / Double(window) * 100), status: engine.contextHealthStatus)
-                        .frame(width: 52, height: 52)
+    @ViewBuilder private func statement(stale: Date?) -> some View {
+        VStack(alignment: .leading, spacing: 16) {
+            HStack(alignment: .top) {
+                VStack(alignment: .leading, spacing: 1) {
+                    Text(billingMode.todayCaption + (stale.map { ", as of \($0.formatted(date: .omitted, time: .shortened))" } ?? ""))
+                        .font(.system(size: 11.5)).foregroundStyle(.secondary)
+                    Text(snapshot.today.totalCents.asDollars)
+                        .font(.system(size: 37, weight: .semibold).monospacedDigit()).tracking(-1)
+                        .foregroundStyle(stale == nil ? .primary : .secondary)
+                        .contentTransition(reduceMotion ? .identity : .numericText())
                 }
-                VStack(alignment: .leading, spacing: 3) {
-                    SectionLabel("Context")
-                    if let context = engine.context {
-                        Text("\(context.used.formatted()) tokens").font(.system(size: 14, weight: .semibold).monospacedDigit())
-                        if let window = context.window {
-                            Text("of \(window.formatted())").font(.system(size: 11).monospacedDigit()).foregroundStyle(.secondary)
-                        }
-                    } else {
-                        Text("No session yet").font(.system(size: 14)).foregroundStyle(.secondary)
-                    }
-                }
+                .accessibilityElement(children: .combine)
+                .accessibilitySortPriority(4)
                 Spacer()
-                if engine.context != nil { StatusPill(status: engine.contextHealthStatus) }
+                HexGauge(context: snapshot.context, health: snapshot.contextHealth)
+                    .accessibilitySortPriority(1)
             }
+            if snapshot.today.totalCents > 0 { HourBars(hours: snapshot.hours).accessibilitySortPriority(3) }
+        }
+        .padding(16)
+
+        if stale != nil { note("The logs can't be read right now. These are the last numbers.") }
+        if !snapshot.unpriced.isEmpty { note(unpricedText) }
+        if snapshot.unreadableLines > 0 { note("\(snapshot.unreadableLines) log lines could not be read. Claude Code may have changed its format.") }
+
+        if !snapshot.today.lines.isEmpty {
+            Divider()
+            CauseList(lines: snapshot.today.top(4)).padding(16).accessibilitySortPriority(2)
+        }
+        if let session = snapshot.session {
+            Divider()
+            VStack(alignment: .leading, spacing: 4) {
+                HStack {
+                    Text("Latest session").fontWeight(.semibold)
+                    Spacer()
+                    Text(Int((session.total * 100).rounded()).asDollars).fontWeight(.semibold).monospacedDigit()
+                }
+                Label { Text(session.check.explanation) } icon: { Image(systemName: session.check.symbol).foregroundStyle(session.check.color) }
+                    .font(.system(size: 11.5)).foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            .font(.system(size: 13))
+            .padding(16)
+            .accessibilityElement(children: .combine)
         }
     }
 
-    // MARK: - Tokens
-
-    var tokenUsageCard: some View {
-        PLCard {
-            VStack(alignment: .leading, spacing: 10) {
-                SectionLabel("Tokens today")
-                let tokens = engine.today.tokens
-                let written = tokens.cacheWrite5m + tokens.cacheWrite1h
-                let largest = max(tokens.input, tokens.output, tokens.cacheRead, written, 1)
-                TokenRowView(label: "Input", value: tokens.input, max: largest, color: .blue)
-                TokenRowView(label: "Output", value: tokens.output, max: largest, color: .green)
-                TokenRowView(label: "Cache read", value: tokens.cacheRead, max: largest, color: .purple)
-                TokenRowView(label: "Cache write", value: written, max: largest, color: .orange)
-            }
-        }
+    private var unpricedText: String {
+        let count = snapshot.unpriced.values.reduce(0, +)
+        return "No price for \(snapshot.unpriced.keys.sorted().formatted()). \(count == 1 ? "1 reply is" : "\(count) replies are") left out of the total, not counted as free."
     }
 
-    // MARK: - Helpers
-
-    func notice(_ text: String, color: Color) -> some View {
+    private func note(_ text: String) -> some View {
         Text(text)
-            .font(.system(size: 11))
-            .foregroundStyle(color)
+            .font(.system(size: 11.5)).foregroundStyle(Theme.warning)
             .fixedSize(horizontal: false, vertical: true)
-            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.horizontal, 16).padding(.bottom, 14)
     }
 
-    func openSettings() {
-        NotificationCenter.default.post(name: .openSettings, object: nil)
+    // MARK: - Other states
+
+    private func message(_ title: String, _ detail: String, color: Color) -> some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Text(title).font(.system(size: 14, weight: .semibold)).foregroundStyle(color)
+            Text(detail).font(.system(size: 13)).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+            Button(action: openSettings) { Text("Choose log folder").foregroundStyle(Color(nsColor: .labelColor)) }.glassButton().padding(.top, 10)
+        }
+        .padding(16)
+    }
+
+    private var skeleton: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            ForEach(Array([CGSize(width: 110, height: 10), CGSize(width: 150, height: 32), CGSize(width: 298, height: 42), CGSize(width: 298, height: 10),
+                           CGSize(width: 220, height: 10)].enumerated()), id: \.offset) { _, size in
+                RoundedRectangle(cornerRadius: 6, style: .continuous).fill(Theme.track).frame(width: size.width, height: size.height)
+            }
+        }
+        .padding(16)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("Reading Claude Code logs")
+    }
+
+    private var footer: some View {
+        HStack {
+            Button(action: refresh) { Text("Refresh").foregroundStyle(Color(nsColor: .labelColor)) }.glassButton()
+            Spacer()
+            Button(action: openSettings) { Text("Settings").foregroundStyle(Color(nsColor: .labelColor)) }.glassButton()
+        }
+        .padding(.horizontal, 6).padding(.top, 9).padding(.bottom, 3)
+    }
+}
+
+// MARK: - Parts
+
+struct HourBars: View {
+    let hours: [Double]
+
+    /// Starts at the first active hour, but always shows at least 8 hours when the day is long enough.
+    private var firstHour: Int { min(hours.firstIndex { $0 > 0 } ?? 0, max(0, hours.count - 8)) }
+    private var firstHourLabel: String {
+        Calendar.current.date(bySettingHour: firstHour, minute: 0, second: 0, of: Date())!.formatted(.dateTime.hour())
+    }
+
+    var body: some View {
+        let largest = max(hours.max() ?? 0, 0.01)
+        VStack(spacing: 5) {
+            HStack(alignment: .bottom, spacing: 3) {
+                ForEach(Array(hours.enumerated()).dropFirst(firstHour), id: \.offset) { hour, value in
+                    RoundedRectangle(cornerRadius: 3, style: .continuous)
+                        .fill(hour == hours.count - 1 ? Theme.accent : Theme.muted)
+                        .frame(maxWidth: .infinity).frame(height: max(3, 46 * value / largest))
+                }
+            }
+            .frame(height: 46, alignment: .bottom)
+            HStack {
+                Text(firstHourLabel)
+                Spacer()
+                Text("Now")
+            }
+            .font(.system(size: 11)).foregroundStyle(.secondary)
+        }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("Busiest hour: \(Int((largest * 100).rounded()).asDollars). This hour: \(Int(((hours.last ?? 0) * 100).rounded()).asDollars)")
+    }
+}
+
+struct CauseList: View {
+    let lines: [Statement.Line]
+
+    var body: some View {
+        let largest = CGFloat(lines.map(\.cents).max() ?? 1)
+        VStack(alignment: .leading, spacing: 11) {
+            Text("Where it went").font(.system(size: 13, weight: .semibold)).accessibilityAddTraits(.isHeader)
+            ForEach(lines, id: \.label) { line in
+                VStack(spacing: 5) {
+                    HStack {
+                        Text(line.label).foregroundStyle(.secondary).lineLimit(1)
+                        Spacer()
+                        Text(line.cents.asDollars).monospacedDigit()
+                    }
+                    .font(.system(size: 13))
+                    Capsule().fill(Theme.track).frame(height: 5).overlay(alignment: .leading) {
+                        GeometryReader { Capsule().fill(Theme.accent).frame(width: max(5, $0.size.width * CGFloat(line.cents) / largest)) }
+                    }
+                }
+                .accessibilityElement(children: .combine)
+            }
+        }
+        .help("Each reply's value goes to the tools it asked for, split evenly. Replies without a tool count as conversation.")
     }
 }
 
 extension CostCheck {
     var explanation: String {
         switch self {
-        case .notChecked:            "Claude Code has not recorded a total to check against yet."
+        case .notChecked:            "Claude Code has not recorded a total to check yet."
         case .matches:               "Within 1% of Claude Code's own total."
         case .notItemized(let usd):  "Includes \(usd.formatted(.currency(code: "USD"))) that Claude Code recorded but did not itemize."
         case .disagrees:             "Higher than Claude Code's own total. Treat this as an estimate."
         }
     }
-}
-
-// MARK: - Sub-components
-
-struct PLCard<Content: View>: View {
-    let content: () -> Content
-    init(@ViewBuilder content: @escaping () -> Content) { self.content = content }
-    var body: some View {
-        content()
-            .padding(12)
-            .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 10))
-    }
-}
-
-struct SectionLabel: View {
-    let text: String
-    init(_ text: String) { self.text = text }
-    var body: some View {
-        Text(text)
-            .font(.system(size: 10, weight: .medium))
-            .foregroundStyle(.secondary)
-            .textCase(.uppercase)
-            .kerning(0.4)
-    }
-}
-
-struct ContextRingView: View {
-    let percentage: Double
-    let status: ContextHealthStatus
-
-    var ringColor: Color {
-        switch status {
-        case .healthy:  .green
-        case .moderate: .yellow
-        case .warning:  .orange
-        case .critical: .red
-        case .unknown:  .gray
+    var symbol: String {
+        switch self {
+        case .matches:    "checkmark"
+        case .disagrees:  "exclamationmark.triangle"
+        default:          "info.circle"
         }
     }
-
-    var body: some View {
-        ZStack {
-            Circle().stroke(ringColor.opacity(0.15), lineWidth: 6)
-            Circle()
-                .trim(from: 0, to: percentage / 100)
-                .stroke(ringColor, style: StrokeStyle(lineWidth: 6, lineCap: .round))
-                .rotationEffect(.degrees(-90))
-                .animation(.easeInOut(duration: 0.6), value: percentage)
-            Text("\(Int(percentage))%")
-                .font(.system(size: 13, weight: .semibold).monospacedDigit())
-        }
-    }
-}
-
-struct StatusPill: View {
-    let status: ContextHealthStatus
-    var pillColor: Color {
-        switch status {
-        case .healthy:  .green
-        case .moderate: .yellow
-        case .warning:  .orange
-        case .critical: .red
-        case .unknown:  .gray
-        }
-    }
-    var body: some View {
-        Text(status.label)
-            .font(.system(size: 10, weight: .semibold))
-            .padding(.horizontal, 8)
-            .padding(.vertical, 3)
-            .background(pillColor.opacity(0.15))
-            .foregroundStyle(pillColor)
-            .clipShape(Capsule())
-    }
-}
-
-struct TokenRowView: View {
-    let label: String; let value: Int; let max: Int; let color: Color
-    var body: some View {
-        HStack(spacing: 8) {
-            Circle().fill(color).frame(width: 6, height: 6)
-            Text(label).font(.system(size: 12)).foregroundStyle(.secondary)
-            Spacer()
-            GeometryReader { g in
-                ZStack(alignment: .leading) {
-                    RoundedRectangle(cornerRadius: 2).fill(color.opacity(0.12)).frame(height: 4)
-                    RoundedRectangle(cornerRadius: 2).fill(color)
-                        .frame(width: max > 0 ? g.size.width * CGFloat(value) / CGFloat(max) : 0, height: 4)
-                        .animation(.easeOut, value: value)
-                }
-            }
-            .frame(width: 70, height: 4)
-            Text(value.formatted())
-                .font(.system(size: 12, weight: .medium).monospacedDigit())
-                .frame(width: 84, alignment: .trailing)
+    var color: Color {
+        switch self {
+        case .matches:    Theme.good
+        case .disagrees:  Theme.warning
+        default:          .secondary
         }
     }
 }

@@ -9,6 +9,9 @@ public struct ApiCall: Equatable, Sendable {
     public let tokens: TokenCounts
     public let isSubagent: Bool
     public let cost: Double?
+    /// Tool names by use ID. Inputs are never kept.
+    public var tools: [String: String] = [:]
+    public var agent: String? = nil
 }
 
 public enum CostCheck: Equatable, Sendable {
@@ -76,11 +79,16 @@ public struct Ledger: Sendable {
         let tokens = TokenCounts(input: usage["input_tokens"] as? Int ?? 0, output: usage["output_tokens"] as? Int ?? 0,
                                  cacheRead: usage["cache_read_input_tokens"] as? Int ?? 0,
                                  cacheWrite5m: written - writtenFor1h, cacheWrite1h: writtenFor1h)
-        // One reply can span several rows that share an ID and repeat the same usage.
+        // One reply can span several rows that share an ID and repeat the same usage. Each row may add a tool.
+        var tools = calls[id]?.tools ?? [:]
+        for block in message["content"] as? [[String: Any]] ?? [] where block["type"] as? String == "tool_use" {
+            if let use = block["id"] as? String, let name = block["name"] as? String { tools[use] = name }
+        }
         calls[id] = ApiCall(id: id, sessionID: session, model: model, timestamp: calls[id]?.timestamp ?? time, tokens: tokens,
                             isSubagent: isSubagent,
                             cost: Pricing.cost(model: model, tokens: tokens, fast: usage["speed"] as? String == "fast",
-                                               usOnly: usage["inference_geo"] as? String == "us"))
+                                               usOnly: usage["inference_geo"] as? String == "us"),
+                            tools: tools, agent: row["attributionAgent"] as? String)
     }
 
     private static func date(_ text: String) -> Date? {

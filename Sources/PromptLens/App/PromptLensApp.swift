@@ -49,7 +49,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
         // React to context health changes → update icon tint
         Task { @MainActor in
-            for await _ in engine.$context.values {
+            for await _ in engine.$snapshot.values {
                 self.updateMenuBarIcon()
             }
         }
@@ -90,19 +90,21 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         guard var image = NSImage(systemSymbolName: name, accessibilityDescription: "PromptLens")?
             .withSymbolConfiguration(config) else { return nil }
 
-        // Tint the icon based on context health
-        image = image.tinted(with: tintColor(for: status))
+        // Color only when context needs attention. Otherwise match the other menu bar icons.
+        guard let tint = tintColor(for: status) else {
+            image.isTemplate = true
+            return image
+        }
+        image = image.tinted(with: tint)
         image.isTemplate = false
         return image
     }
 
-    private func tintColor(for status: ContextHealthStatus) -> NSColor {
+    private func tintColor(for status: ContextHealthStatus) -> NSColor? {
         switch status {
-        case .healthy:  .systemGreen
-        case .moderate: .systemYellow
         case .warning:  .systemOrange
         case .critical: .systemRed
-        case .unknown:  .labelColor
+        default:        nil
         }
     }
 
@@ -135,13 +137,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     private func setupPopover() {
         popover = NSPopover()
-        popover.contentSize = NSSize(width: 340, height: 460)
         popover.behavior    = .transient
         popover.animates    = true
 
         // One engine for the whole app
         let rootView = PopoverView(engine: engine)
-        popover.contentViewController = NSHostingController(rootView: rootView)
+        let host = NSHostingController(rootView: rootView)
+        host.sizingOptions = .preferredContentSize
+        popover.contentViewController = host
     }
 }
 

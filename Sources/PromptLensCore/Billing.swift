@@ -5,8 +5,5 @@ public enum BillingMode: String, CaseIterable, Sendable {
     /// `plan` is a flat subscription, so usage has a value but is not a bill.
     case plan, api
 
-    public func headline(_ usd: Double) -> String {
-        let amount = String(format: "$%.2f", usd)
-        return self == .plan ? "Worth \(amount) at API prices" : "Spent \(amount)"
-    }
+    public var todayCaption: String { self == .plan ? "Worth today at API prices" : "Spent today" }
 }

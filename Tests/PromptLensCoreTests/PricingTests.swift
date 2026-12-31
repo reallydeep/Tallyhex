@@ -34,7 +34,7 @@ final class PricingTests: XCTestCase {
     }
 
     func testPlanUsersSeeAPIValueNotSpending() {
-        XCTAssertEqual(BillingMode.plan.headline(11.361), "Worth $11.36 at API prices")
-        XCTAssertEqual(BillingMode.api.headline(11.361), "Spent $11.36")
+        XCTAssertEqual(BillingMode.plan.todayCaption, "Worth today at API prices")
+        XCTAssertEqual(BillingMode.api.todayCaption, "Spent today")
     }
 }

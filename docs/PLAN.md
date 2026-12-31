@@ -1,6 +1,6 @@
 # PromptLens 2.0 plan
 
-Status: approved 2026-12-31 with design B and the four v2.0 features. Milestone 1 is built, with one target missed (see section 7). Mockups: `docs/mockups/index.html`.
+Status: approved 2026-12-31 with design B and the four v2.0 features. Milestones 1 and 2 are built. One Milestone 1 target was missed (see section 7). Mockups: `docs/mockups/index.html`.
 
 ## 1. The idea
 
@@ -93,7 +93,7 @@ OpenTelemetry waits because its GenAI conventions are [still in development](htt
 
 ### How cost by cause works
 
-Each reply's cost goes to the tools it calls, split evenly if there are several. A reply with no tool call goes to Conversation. Logged MCP and skill names are used when present. Subagent calls go to the subagent. This is an allocation rule, not a measured fact, so the app explains it. Causes must always add up to the session total.
+Each reply's cost goes to the tools it calls, split evenly if there are several. A reply with no tool call goes to Conversation. The MCP server comes from the tool name, which is exact. Subagent calls go to the subagent. Skills are not a cause, because a skill overlaps with the tools it uses. They can become a separate view in Milestone 3. This is an allocation rule, not a measured fact, so the app explains it. Causes always add up to the total, to the cent. Amounts Claude Code did not itemize get their own line. They count toward a day only when the whole session happened that day.
 
 ### First three detectors
 
@@ -168,10 +168,10 @@ Each one ends with an app that runs.
 - [x] Wrong limit bars, efficiency score and second engine are gone
 
 ### 2. Statement popover
-- [ ] Causes add up to the total to the cent in every fixture
-- [ ] A refresh with no new lines takes under 100 ms on this Mac
-- [ ] All four states appear, in light and dark
-- [ ] VoiceOver reads the total, causes and context gauge in order
+- [x] Causes add up to the total to the cent in every fixture
+- [x] A refresh with no new lines takes under 100 ms on this Mac
+- [x] All four states appear, in light and dark
+- [x] VoiceOver reads the total, causes and context gauge in order
 
 ### 3. Main window and timeline
 - [ ] A 5,000-event session scrolls without visible stutter, checked in Instruments

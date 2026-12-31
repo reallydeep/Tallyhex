@@ -58,9 +58,9 @@ section{margin-bottom:60px}.stage{margin-top:18px;border-radius:30px;padding:32p
 
 <section><h2>When things are not normal</h2><p class="sub">The same popover while loading, with no data, with an unknown price, and with old data.</p><div class="states">
 <div class="pop"><div class="in pad" aria-label="Loading"><div class="sk" style="width:32%"></div><div class="sk" style="width:55%;height:32px"></div><div class="sk"></div><div class="sk" style="width:74%"></div></div></div>
-<div class="pop"><div class="in pad"><p class="b">No sessions yet</p><p class="dim" style="margin:4px 0 14px">Run Claude Code once and your first session shows up here.</p><button class="btn">Choose log folder</button></div></div>
+<div class="pop"><div class="in pad"><p class="b">Nothing since yesterday</p><p class="dim" style="margin:4px 0 14px">Use Claude Code and your next session shows up here.</p><button class="btn">Choose log folder</button></div></div>
 <div class="pop"><div class="in pad"><p class="b bad">Price missing for 1 model</p><p class="dim" style="margin:4px 0 14px">12 calls are left out of the total, not counted as free.</p><button class="btn">Add price</button></div></div>
-<div class="pop"><div class="in pad"><p class="dim sm">Worth today, as of 2:14 PM</p><p class="big num dim">$8.02</p><p class="warn" style="margin-top:8px">Logs have not updated for 38 minutes.</p></div></div></div></section></div>
+<div class="pop"><div class="in pad"><p class="dim sm">Worth today, as of 2:14 PM</p><p class="big num dim">$8.02</p><p class="warn" style="margin-top:8px">The logs can't be read right now. These are the last numbers.</p></div></div></div></section></div>
 <script>
 const $=(s,f)=>document.querySelectorAll(s).forEach(f),st=(l,w,c)=>`<i class="${c}" style="left:${l}%;width:${w}%"></i>`;
 const theme=t=>{document.documentElement.dataset.theme=t;$('[data-t]',b=>b.setAttribute('aria-pressed',b.dataset.t===t))};$('[data-t]',b=>b.onclick=()=>theme(b.dataset.t));theme(new URLSearchParams(location.search).get('theme')||(matchMedia('(prefers-color-scheme: light)').matches?'light':'dark'));

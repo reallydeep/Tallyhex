@@ -6,10 +6,10 @@ Version 2 is in progress. See [the plan](docs/PLAN.md).
 
 ## What it shows
 
-- **Today's value** at API list prices, next to yesterday's
+- **Today's value** at API list prices, hour by hour
+- **Where it went**: commands, reading, each MCP server, subagents and conversation, adding up to the cent
 - **Whether the total checks out**, and any amount Claude Code recorded but did not itemize
-- **Context**: the size of the latest prompt
-- **Tokens**: input, output, cache read and cache write
+- **Context**: how full the latest session's context window is
 
 On a subscription, dollar amounts are not a bill. If you pay per token, change the wording in Settings.
 
@@ -36,5 +36,6 @@ swift run -c release promptlens-eval
 
 ## Limits
 
+- Cost by cause is a rule, not a measurement: a reply's value is split evenly between the tools it asked for.
 - Prices are built in and were last checked on 2026-12-31. A model with no known price is left out of the total and named.
-- Claude Code does not itemize some calls, such as context compaction. They appear in a session's total once Claude Code records it, but not in today's total.
+- Claude Code does not itemize some calls, such as context compaction. They appear in a session's total once Claude Code records it. Today's total includes them only for sessions that started today.
